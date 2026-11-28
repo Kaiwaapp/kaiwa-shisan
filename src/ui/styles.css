@@ -754,4 +754,8 @@ html.kb-open .ad-banner { display: none; }
     flex-shrink: 0;
   }
   .tabbed-app .fab, .tabbed-app .select-bar { position: absolute; }
+  /* 入力中は検索結果や候補に表示領域を使う。 */
+  html.kb-open .tabbed-app > .tabbar,
+  html.kb-open .tabbed-app .fab { display: none; }
+  html.kb-open .tabbed-app:has(.fab):not(.fits) > .main { padding-bottom: 16px; }
 }
