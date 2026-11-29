@@ -605,6 +605,9 @@ body.dragging { cursor: grabbing; }
 .guide-pin { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #fff; }
 .guide-text { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .guide-text p { margin: 0; }
+.guide-conversation { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.guide-conversation p { max-width: 90%; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; }
+.guide-conversation p + p { align-self: flex-end; background: var(--accent-soft); }
 .guide-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; }
 .guide-list li { display: flex; gap: 6px; align-items: flex-start; }
 .guide-list .guide-num { margin-top: 1px; }
