@@ -1,5 +1,5 @@
 // 他のアプリから取り込む画面(試作)。App.tsx から遅延読み込みされるので、普段の起動には影響しない。
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   aiToDrafts, guessSelf, guessSplit, lineToDrafts, parseAiExport, parseLine, parseReplyDrafts, textToDrafts,
   type AiConversation, type ImportDraft, type LineChat, type TextSplit,
@@ -63,6 +63,8 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
   onOpenReply: (draft: ImportDraft) => void;
 }) {
   const { topics } = useData();
+  const promptId = useId();
+  const [promptOpen, setPromptOpen] = useState(false);
   const [includeKnownTags, setIncludeKnownTags] = useImportToggle('reply:known-tags');
   const [includeReadings, setIncludeReadings] = useImportToggle('reply:readings');
   const [includeSituation, setIncludeSituation] = useImportToggle('reply:situation');
@@ -140,13 +142,16 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
             <span>{t('シチュエーションをメモに入れる')}</span>
           </label>
           <div className="reply-prompt">
-            <button className="btn block" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
-              {t('チャットAIへの依頼文をコピー')}
-            </button>
-            <details className="howto">
-              <summary>{t('コピーする依頼文を見る')}</summary>
-              <pre className="reply-prompt-text" tabIndex={0} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
-            </details>
+            <div className="reply-prompt-actions">
+              <button className="btn ghost" type="button" aria-expanded={promptOpen} aria-controls={promptId}
+                onClick={() => setPromptOpen(!promptOpen)}>
+                {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
+              </button>
+              <button className="btn" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
+                {t('依頼文をコピー')}
+              </button>
+            </div>
+            <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
           </div>
           <label className="field">
             {t('返信案のJSONを貼り付け')}
@@ -158,7 +163,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
           <details className="howto">
             <summary>{t('AIの返信案を取り込む方法')}</summary>
             <ol className="import-steps">
-              <li>{t('「チャットAIへの依頼文をコピー」で依頼文をコピーし、返信案を作ったChatGPTのチャットに送る')}</li>
+              <li>{t('「依頼文をコピー」を押し、返信案を作ったChatGPTのチャットに送る')}</li>
               <li>{t('AIが返した「会話資産で開く」を押し、確認画面で返信案を選んで取り込む')}</li>
               <li>{t('リンクが開けない場合は、AIが返したJSONを入力欄に貼り付けて「読み込んで確認する」を押す')}</li>
             </ol>
