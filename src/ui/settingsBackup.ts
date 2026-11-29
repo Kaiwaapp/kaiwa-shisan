@@ -19,7 +19,7 @@ const preferences: Record<string, readonly string[]> = {
   'import:reply:history-method': ['prompt', 'file'],
 };
 
-for (const key of ['known-tags', 'readings', 'situation', 'new-tags', 'saved-topics', 'only-my-topics']) {
+for (const key of ['known-tags', 'readings', 'situation', 'new-tags', 'saved-topics', 'only-my-topics', 'consult', 'follow-up', 'save', 'copy-link']) {
   preferences['import:reply:' + key] = ['on', 'off'];
 }
 for (const source of ['reply', 'text', 'line', 'chatgpt', 'claude']) {
