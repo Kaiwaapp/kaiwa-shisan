@@ -2,7 +2,7 @@ import { back, go } from './hooks';
 import { Header } from './components';
 import { t } from '../i18n';
 
-// 設定 > 使い方ガイド。画面でできることを全部載せる(長押し・ドラッグなど見ただけでは分からない操作も)。
+// 設定 > 操作ガイド。画面でできることを全部載せる(長押し・ドラッグなど見ただけでは分からない操作も)。
 // 画像に番号を付け、番号ごとに短い説明。番号を付けきれない操作は「ほかにできること」に並べる。
 // 画像は public/guide/ (見本データで撮った画面)。x,y は画像の中の位置(%)。
 // 画面や機能を変えたら画像と番号の位置も撮り直し、ここにも書き足す。文言の英訳は en.ts へ。
@@ -182,20 +182,21 @@ const base = import.meta.env.BASE_URL;
 const REPLY_USE_CASE = [
   '届いたメッセージをチャットAIに貼り付けて、返信を相談する。',
   '話題一覧の「AI返信を取り込む」から「依頼用プロンプト作成」を開き、コピーした依頼文を同じAIチャットに送る。',
+  '保存済みの話題から候補を探したいときは、「保存済みの話題をすべて渡して探す」を選び、AIに今回の相手に合う話題を探してもらう。',
+  'チャットAIが返した返信案を読み、使いたい文を選ぶ。',
   'AIが返した「会話資産で開く」リンクから、本文・相手・タグを確認して取り込む。',
-  '別の会話で返信に迷ったら、「保存済みの話題をすべて渡して探す」を選び、AIに今回の相手に合う話題を探してもらう。',
 ];
 
 function ReplyUseCase() {
   return (
     <section className="panel guide-card">
       <div className="guide-text">
-        <h2>{t('使い方の例：AIで返信を考えて、次の会話に活かす')}</h2>
+        <h2>{t('AIで返信を考えて、次の会話に活かす')}</h2>
         <p className="muted small">{t('休日の過ごし方を聞かれたときの返信を、話題として残す例です。')}</p>
       </div>
       <div className="guide-conversation">
-        <p>{t('お休みの日は何してるんですか？')}</p>
-        <p>{t('最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。')}</p>
+        <p><strong className="muted small">{t('相手のメッセージ')}</strong>{t('お休みの日は何してるんですか？')}</p>
+        <p><strong className="muted small">{t('チャットAIの返信案')}</strong>{t('最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。')}</p>
       </div>
       <ol className="guide-list">
         {REPLY_USE_CASE.map((step, i) => (
@@ -207,12 +208,19 @@ function ReplyUseCase() {
   );
 }
 
-export default function GuideScreen() {
+export default function GuideScreen({ examples = false }: { examples?: boolean }) {
+  if (examples) {
+    return (
+      <div className="screen">
+        <Header title={t('活用例')} left={<button className="link" onClick={() => back('/settings')}>{t('‹ 戻る')}</button>} />
+        <ReplyUseCase />
+      </div>
+    );
+  }
   return (
     <div className="screen">
-      <Header title={t('使い方ガイド')} left={<button className="link" onClick={() => back('/settings')}>{t('‹ 戻る')}</button>} />
+      <Header title={t('操作ガイド')} left={<button className="link" onClick={() => back('/settings')}>{t('‹ 戻る')}</button>} />
       <div className="form">
-        <ReplyUseCase />
         {GUIDE.map((g) => (
           <section key={g.key} className="panel guide-card">
             <div className="guide-text">

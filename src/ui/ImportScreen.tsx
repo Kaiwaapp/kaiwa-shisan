@@ -95,6 +95,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
   const { topics, entries } = data;
   const promptId = useId();
   const [promptOpen, setPromptOpen] = useState(false);
+  const [promptSettings, setPromptSettings] = usePref<'open' | 'closed'>('import:reply:prompt-settings', 'closed');
   const [includeKnownTags, setIncludeKnownTags] = useImportToggle('reply:known-tags');
   const [includeReadings, setIncludeReadings] = useImportToggle('reply:readings');
   const [includeSituation, setIncludeSituation] = useImportToggle('reply:situation');
@@ -167,7 +168,8 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       )}
       {step === 'input' && source === 'reply' && (
         <div className="form">
-          <details className="howto reply-prompt-settings">
+          <details className="howto reply-prompt-settings" open={promptSettings === 'open'}
+            onToggle={(event) => setPromptSettings(event.currentTarget.open ? 'open' : 'closed')}>
             <summary>{t('依頼用プロンプト作成')}</summary>
             <div className="reply-prompt-options">
               {topics.length > 0 && (

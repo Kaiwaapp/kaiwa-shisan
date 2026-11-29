@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { autoFocusRef, focusNoScroll } from './focus';
 import { today, type EntryImage, type ID } from '../core/types';
-import { back, useData, useStore } from './hooks';
+import { back, go, useData, useStore } from './hooks';
 import { ComboPicker, FavButton, FavToggle, Header, sameNameHints } from './components';
 import { copyText, Sheet, toast } from './interact';
 import type { ImportDraft } from '../core/importers';
@@ -13,6 +13,7 @@ import { compressImage, ImageStrip } from './images';
 import { HoldButton } from './fab';
 import { guessReading } from './reading';
 import { ReplyDemo } from './ReplyDemo';
+import { EntryThread } from './EntryThread';
 
 function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
   names: string[];
@@ -34,10 +35,11 @@ function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
 }
 
 
-export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply }: {
+export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious }: {
   id?: ID;
   initialPerson?: ID;
   initialReply?: ImportDraft;
+  initialPrevious?: ID;
   initialTopic?: ID;
   initialFolder?: ID;
   /** グループの画面から開いたとき、そのグループを最初から相手に入れる */
@@ -49,6 +51,9 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const showTitle = feat.title || !!initialReply;
   const showMemo = feat.memo || !!initialReply?.memo;
   const existing = id ? data.entries.find((e) => e.id === id) : undefined;
+  const initialPreviousEntry = data.entries.find((entry) => entry.id === initialPrevious);
+  const [previousId, setPreviousId] = useState<ID | null>(existing?.previousEntryId ?? initialPreviousEntry?.id ?? null);
+  const [previousReply, setPreviousReply] = useState(existing?.previousReply ?? '');
   useEffect(() => { if (id) store.markViewed('entry', id); }, [store, id]);
   const [title, setTitle] = useState(existing?.title ?? initialReply?.title ?? '');
   const [text, setText] = useState(existing?.text ?? initialReply?.text ?? '');
@@ -59,8 +64,8 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
     const tags = initialReply?.topics.map((name) => ({ name, id: data.topics.find((t) => normalize(t.name) === normalize(name))?.id })) ?? [];
     return { people, tags };
   });
-  const [personIds, setPersonIds] = useState<ID[]>(() => existing?.personIds ?? (initialPerson ? [initialPerson] : replyNames.people.flatMap(({ id }) => id ? [id] : [])));
-  const [groupIds, setGroupIds] = useState<ID[]>(() => existing?.groupIds ?? (initialGroup ? [initialGroup] : []));
+  const [personIds, setPersonIds] = useState<ID[]>(() => existing?.personIds ?? (initialPerson ? [initialPerson] : initialPreviousEntry?.personIds ?? replyNames.people.flatMap(({ id }) => id ? [id] : [])));
+  const [groupIds, setGroupIds] = useState<ID[]>(() => existing?.groupIds ?? (initialGroup ? [initialGroup] : initialPreviousEntry?.groupIds ?? []));
   const [newPeople, setNewPeople] = useState(() => replyNames.people.filter(({ id }) => !id).map(({ name }) => name));
   const [topicIds, setTopicIds] = useState<ID[]>(() => existing?.topics.map((t) => t.topicId) ?? (initialTopic ? [initialTopic] : replyNames.tags.flatMap(({ id }) => id ? [id] : [])));
   const [newTopics, setNewTopics] = useState(() => replyNames.tags.filter(({ id }) => !id).map(({ name }) => name));
@@ -150,10 +155,10 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   });
 
   // 開いた時点の内容。これと違えば「入力した」とみなし、キャンセル時に確認する
-  const [initial] = useState(() => JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn]));
+  const [initial] = useState(() => JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply]));
   const dirty = !saving && (
     !!initialReply ||
-    JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn]) !== initial || newPeople.length > 0 || newTopics.length > 0 || newFav
+    JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply]) !== initial || newPeople.length > 0 || newTopics.length > 0 || newFav
   );
   const [asking, setAsking] = useState(false);
   const [dontAsk, setDontAsk] = useState(false);
@@ -162,6 +167,11 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const cancel = () => {
     if (dirty && feat.confirmDiscard) setAsking(true);
     else leave();
+  };
+  const navigateThread = (to: string) => {
+    if (saving) return;
+    if (dirty && feat.confirmDiscard && !confirm(t('このまま戻ると、入力した内容は保存されません。'))) return;
+    go(to);
   };
   // ページを閉じる・再読み込みするときもブラウザの確認を出す
   const dirtyRef = useRef(dirty);
@@ -206,10 +216,10 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
     setSaving(true);
     saved.current = true;
     // 新しい話題は開いていたフォルダに入れる。既存の話題はフォルダを変えない(移動は長押し・ドラッグで)
-    const folderId = existing ? undefined : (initialFolder ?? null);
+    const folderId = existing ? undefined : (initialFolder ?? initialPreviousEntry?.folderId ?? null);
     let entry;
     try {
-      entry = await store.saveEntry({ title, text, ...(showMemo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
+      entry = await store.saveEntry({ title, text, previousEntryId: previousId, previousReply, ...(showMemo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
     } catch {
       // 保存に失敗したら入力はそのまま残して、もう一度押せるようにする
       saved.current = false;
@@ -372,6 +382,8 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           <label htmlFor="talkedOn">{t('最初に話した日')}</label>
           <input id="talkedOn" type="date" value={talkedOn} onChange={(e) => setTalkedOn(e.target.value || today())} />
         </section>
+        <EntryThread entries={data.entries} id={id} previousId={previousId} previousReply={previousReply}
+          onPrevious={setPreviousId} onReply={setPreviousReply} onNavigate={navigateThread} />
         {existing && (
           <button className="btn danger block" onClick={remove}>
             {t('この話題を削除')}

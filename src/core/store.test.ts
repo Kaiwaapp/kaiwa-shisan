@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect, vi } from 'vitest';
+import { conversationThread } from './conversationThread';
 import { Store, folderPath } from './store';
 import { IdbRepository } from './idbRepository';
 import { nameMatches, searchEntries, sortEntriesBy, sortNames, statsBy } from './search';
@@ -14,6 +15,23 @@ const fresh = async () => {
 };
 
 describe('Store', () => {
+  it('会話の続きと相手の返信を保存し、循環を防ぎ、リンクだけを外せる', async () => {
+    const store = await fresh();
+    const input = { personIds: [], topicIds: [], talkedOn: '2026-11-29' };
+    const first = await store.saveEntry({ ...input, text: 'お休みの日はどんなことされてるんですか？' });
+    const next = await store.saveEntry({ ...input, text: 'ゲームするんですね！どんなゲームをするんですか？',
+      previousEntryId: first.id, previousReply: '最近はゲームをしてます。' });
+    expect(conversationThread(store.snapshot.entries, next.id).map(({ id }) => id)).toEqual([first.id, next.id]);
+    await expect(store.saveEntry({ ...input, text: first.text, previousEntryId: next.id }, first.id)).rejects.toThrow();
+    const restored = parseBackup(JSON.stringify(toBackup(store.snapshot)));
+    expect(conversationThread(restored.entries, first.id)[1].previousReply).toBe('最近はゲームをしてます。');
+    await store.deleteEntry(first.id);
+    expect(conversationThread(store.snapshot.entries, next.id).map(({ id }) => id)).toEqual([next.id]);
+    const detached = await store.saveEntry({ ...input, text: next.text, previousEntryId: null }, next.id);
+    expect(detached.previousEntryId).toBeUndefined();
+    expect(detached.previousReply).toBe('最近はゲームをしてます。');
+  });
+
   it('タグを開いた日時の保存に失敗しても、タグと話題は参照できる', async () => {
     const repo = new IdbRepository('test-' + n++);
     const store = new Store(repo);

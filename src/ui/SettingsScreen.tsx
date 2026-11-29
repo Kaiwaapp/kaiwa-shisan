@@ -52,7 +52,8 @@ export function SettingsScreen() {
         </ul>
 
         <ul className="rows">
-          <Row label={t('使い方ガイド')} to="/settings/guide" />
+          <Row label={t('操作ガイド')} to="/settings/guide" />
+          <Row label={t('活用例')} to="/settings/examples" />
           {hasSamples ? (
             <li className="row-item" onClick={() => confirmRemoveSamples(store)}>
               <span className="name">{t('見本を消す')}</span>
