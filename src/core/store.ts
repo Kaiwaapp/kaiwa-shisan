@@ -1,3 +1,4 @@
+import { threadDescendants } from './conversationThread';
 import type { ImportDraft } from './importers';
 import type { Repository } from './repository';
 import { applyIncremental, mergeData, type ParsedBackup } from './backup';
@@ -27,6 +28,8 @@ export interface EntryInput {
   aiNewTopics?: string[];
   talkedOn: string;
   folderId?: ID | null;
+  previousEntryId?: ID | null;
+  previousReply?: string;
   /** お気に入り。未指定なら今の状態のまま */
   favorite?: boolean;
   /** 添付画像の id(並び順どおり)。未指定なら今のまま。外した画像は保存時に消す */
@@ -137,6 +140,12 @@ export class Store {
   async saveEntry(input: EntryInput, id?: ID): Promise<Entry> {
     const now = Date.now();
     const prev = id ? this.data.entries.find((e) => e.id === id) : undefined;
+    const previousEntryId = input.previousEntryId === undefined ? prev?.previousEntryId : input.previousEntryId;
+    const previousReply = (input.previousReply ?? prev?.previousReply ?? '').trim();
+    if (previousEntryId && previousEntryId !== prev?.previousEntryId && (
+      !this.snap.entries.some((entry) => entry.id === previousEntryId) ||
+      (prev && threadDescendants(this.data.entries, prev.id).has(previousEntryId))
+    )) throw new Error('Invalid previous conversation entry');
     const prevSource = new Map(prev?.topics.map((t) => [t.topicId, t.source]));
     // 新規の人・タグは話題の保存時にはじめて作る(キャンセルしたらゴミが残らない)
     const personIds = [...input.personIds];
@@ -158,6 +167,8 @@ export class Store {
     }
     const entry: Entry = {
       id: prev?.id ?? newId(),
+      ...(previousEntryId ? { previousEntryId } : {}),
+      ...(previousReply ? { previousReply } : {}),
       ...(input.title?.trim() ? { title: input.title.trim() } : {}),
       text: input.text.trim(),
       ...((input.memo ?? prev?.memo ?? '').trim() ? { memo: (input.memo ?? prev?.memo ?? '').trim() } : {}),

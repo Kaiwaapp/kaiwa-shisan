@@ -120,6 +120,9 @@ export interface TopicTag {
 /** 話題1件 = タイトル(任意) + 自由記述テキスト + 話した相手(複数) + タグ */
 export interface Entry {
   id: ID;
+  /** この会話の直前の話題と、そのときの相手の返信(任意) */
+  previousEntryId?: ID;
+  previousReply?: string;
   /** タイトル(任意)。未設定なら一覧では本文の1行目を見出しに使う */
   title?: string;
   text: string;
