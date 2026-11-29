@@ -38,7 +38,7 @@ const listeners = new Set<() => void>();
 const apply = () => {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = lang;
-    document.title = t('会話資産');
+    document.title = t('会話のネタ帳');
   }
 };
 

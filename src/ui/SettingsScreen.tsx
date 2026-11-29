@@ -70,7 +70,7 @@ export function SettingsScreen() {
           )}
         </ul>
 
-        <p className="muted small center">{t('会話資産 試作版')} v0.12</p>
+        <p className="muted small center">{t('会話のネタ帳 試作版')} v0.12</p>
       </div>
     </div>
   );
@@ -176,7 +176,7 @@ export function PreferencesBackupScreen() {
     try {
       setPending({ name: file.name, settings: readSettingsBackup(await file.text()) });
     } catch {
-      setError('会話資産の設定バックアップを読み込めませんでした。');
+      setError('会話のネタ帳の設定バックアップを読み込めませんでした。');
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
