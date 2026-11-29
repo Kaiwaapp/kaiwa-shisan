@@ -49,6 +49,7 @@ export function SettingsScreen() {
           <Row label={t('有料機能（プレミアム）')} to="/settings/premium" />
           {feat.import && <Row label={t('他のアプリから取り込む')} to="/import" />}
           <Row label={t('バックアップ')} sub={last ? new Date(last).toLocaleDateString(locale()) : t('まだありません')} to="/settings/backup" />
+          <Row label={t('データの一括削除')} to="/settings/delete-data" />
         </ul>
 
         <ul className="rows">
@@ -136,6 +137,58 @@ export function PremiumSettingsScreen() {
         <p className="muted small">{t('クレジットは今後のAI機能で使う予定です（今はまだ減りません）。')}</p>
         {watching && <RewardAd onClose={() => setWatching(false)} />}
       </section>
+    </SettingsSub>
+  );
+}
+
+export function DeleteDataScreen() {
+  const data = useData();
+  const store = useStore();
+  const deleting = useRef(false);
+  const [status, setStatus] = useState<'idle' | 'deleting' | 'done' | 'error'>('idle');
+  const counts = [
+    ['話題', data.entries.length],
+    ['最近削除した項目', store.trash.length],
+    ['人', data.people.length],
+    ['タグ', data.topics.length],
+    ['フォルダ', data.folders.length],
+    ['グループ', data.groups.length],
+    ['予定', data.events?.length ?? 0],
+    ['ToDo', data.todos?.length ?? 0],
+  ] as const;
+  const total = counts.reduce((sum, [, count]) => sum + count, 0);
+
+  const remove = async () => {
+    if (deleting.current || !total || !confirm(t('ゴミ箱にあるものも含め、{n}件の記録と添付画像を完全に削除します。この操作は取り消せません。削除しますか？', { n: total }))) return;
+    deleting.current = true;
+    setStatus('deleting');
+    try {
+      await store.clearAll();
+      setStatus('done');
+    } catch {
+      setStatus('error');
+    } finally {
+      deleting.current = false;
+    }
+  };
+
+  return (
+    <SettingsSub title={t('データの一括削除')}>
+      <p className="muted">{t('この端末に保存した記録と添付画像をすべて削除します。必要なデータは先にバックアップしてください。')}</p>
+      <ul className="rows">
+        {counts.map(([label, count]) => (
+          <li className="row-item" key={label}>
+            <span className="name">{t(label)}</span>
+            <span className="sub">{count.toLocaleString(locale())}</span>
+          </li>
+        ))}
+      </ul>
+      <button className="btn block" disabled={status === 'deleting'} onClick={() => go('/settings/backup')}>{t('バックアップを開く')}</button>
+      <button className="btn danger block" disabled={!total || status === 'deleting'} onClick={remove}>
+        {status === 'deleting' ? t('削除中…') : t('すべての記録を削除')}
+      </button>
+      {status === 'done' && <p role="status">{t('すべての記録を削除しました。')}</p>}
+      {status === 'error' && <p role="alert">{t('削除できませんでした。もう一度お試しください。')}</p>}
     </SettingsSub>
   );
 }

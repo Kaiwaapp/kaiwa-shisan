@@ -28,4 +28,6 @@ export interface Repository {
   imageIds(): Promise<ID[]>;
   /** 全データを置き換える(インポート用)。画像は対象外 */
   replaceAll(data: AppData): Promise<void>;
+  /** 記録と添付画像を1つのトランザクションで削除する */
+  clearAll(): Promise<void>;
 }
