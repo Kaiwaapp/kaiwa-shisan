@@ -206,4 +206,17 @@ describe('AIの返信案の取り込み', () => {
     expect(store.snapshot.people.find((p) => p.name === '佐藤')?.reading).toBe('さとう');
     expect(store.snapshot.topics.find((t) => t.name === '御礼')?.reading).toBe('おれい');
   });
+
+  it('返信本文とシチュエーションのメモを別々に保存する', async () => {
+    const store = new Store(new IdbRepository('reply-import-situation'));
+    await store.init();
+    const drafts = parseReplyDrafts('[{"text":"来週なら空いています","memo":"  誘いに別の日を提案する場面  "},{"text":"ありがとう"}]');
+    await store.importDrafts(drafts, { id: null });
+
+    expect(store.snapshot.entries).toContainEqual(expect.objectContaining({
+      text: '来週なら空いています',
+      memo: '誘いに別の日を提案する場面',
+    }));
+    expect(store.snapshot.entries.find((entry) => entry.text === 'ありがとう')?.memo).toBeUndefined();
+  });
 });

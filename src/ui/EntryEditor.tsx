@@ -47,12 +47,13 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const data = useData();
   const feat = useFeatures();
   const showTitle = feat.title || !!initialReply;
+  const showMemo = feat.memo || !!initialReply?.memo;
   const existing = id ? data.entries.find((e) => e.id === id) : undefined;
   useEffect(() => { if (id) store.markViewed('entry', id); }, [store, id]);
   const [title, setTitle] = useState(existing?.title ?? initialReply?.title ?? '');
   const [text, setText] = useState(existing?.text ?? initialReply?.text ?? '');
-  const [memo, setMemo] = useState(existing?.memo ?? '');
-  const [memoOpen, setMemoOpen] = useState(!!existing?.memo);
+  const [memo, setMemo] = useState(existing?.memo ?? initialReply?.memo ?? '');
+  const [memoOpen, setMemoOpen] = useState(!!(existing?.memo ?? initialReply?.memo));
   const [replyNames] = useState(() => {
     const people = initialReply?.people.map((name) => ({ name, id: data.people.find((p) => normalize(p.name) === normalize(name))?.id })) ?? [];
     const tags = initialReply?.topics.map((name) => ({ name, id: data.topics.find((t) => normalize(t.name) === normalize(name))?.id })) ?? [];
@@ -208,7 +209,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
     const folderId = existing ? undefined : (initialFolder ?? null);
     let entry;
     try {
-      entry = await store.saveEntry({ title, text, ...(feat.memo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
+      entry = await store.saveEntry({ title, text, ...(showMemo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
     } catch {
       // 保存に失敗したら入力はそのまま残して、もう一度押せるようにする
       saved.current = false;
@@ -293,10 +294,10 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {feat.copy && text.trim() && <button type="button" className="link small-link copy-line" onClick={(e) => copyText(text, e.currentTarget)}>{t('⧉ 本文をコピー')}</button>}
           </div>
         )}
-        {feat.memo && (memoOpen
+        {showMemo && (memoOpen
           ? <textarea className="textarea memo-field" rows={4} ref={!memo ? autoFocusRef : undefined} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t('メモ（相手の反応など）')} aria-label={t('メモ')} />
           : <button type="button" className="link small-link memo-add" onClick={() => setMemoOpen(true)}>{t('＋ メモを書く')}</button>)}
-        {feat.memo && feat.copy && memoOpen && memo.trim() && (
+        {showMemo && feat.copy && memoOpen && memo.trim() && (
           <button type="button" className="link small-link copy-line" onClick={(e) => copyText(memo, e.currentTarget)}>{t('⧉ メモをコピー')}</button>
         )}
         {feat.images && (

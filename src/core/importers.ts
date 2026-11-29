@@ -11,6 +11,7 @@ export interface ImportDraft {
   include: boolean;
   title: string;
   text: string;
+  memo?: string;
   talkedOn: string;
   /** 話した相手の名前(保存時に既存の人と照合し、なければ作る) */
   people: string[];
@@ -50,7 +51,7 @@ export function parseReplyDrafts(raw: string): ImportDraft[] {
   const date = today();
   for (const reply of replies) {
     if (!reply || typeof reply !== 'object') return [];
-    const { title, text, people, tags } = reply as Record<string, unknown>;
+    const { title, text, memo, people, tags } = reply as Record<string, unknown>;
     if (typeof text !== 'string' || !text.trim()) return [];
     const persons = readNames(people);
     const topics = readNames(tags, true);
@@ -59,6 +60,7 @@ export function parseReplyDrafts(raw: string): ImportDraft[] {
       include: true,
       title: typeof title === 'string' ? title.trim() : '',
       text: text.trim(),
+      ...(typeof memo === 'string' && memo.trim() ? { memo: memo.trim() } : {}),
       talkedOn: date,
       people: persons.names,
       topics: topics.names,

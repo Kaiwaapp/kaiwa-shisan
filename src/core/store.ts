@@ -868,6 +868,7 @@ export class Store {
         id: newId(),
         ...(d.title.trim() ? { title: d.title.trim() } : {}),
         text: d.text.trim(),
+        ...(d.memo?.trim() ? { memo: d.memo.trim() } : {}),
         personIds: [...new Set(d.people.filter((n) => n.trim()).map(person))],
         topics: [...new Set(d.topics.filter((n) => n.trim()).map(topic))].map((topicId) => ({ topicId, source: d.aiTopics ? 'ai' : 'manual' })),
         talkedOn: d.talkedOn,
