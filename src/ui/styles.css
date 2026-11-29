@@ -605,12 +605,17 @@ body.dragging { cursor: grabbing; }
 .guide-pin { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #fff; }
 .guide-text { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .guide-text p { margin: 0; }
+.guide-section-heading { scroll-margin-top: calc(var(--safe-t) + 64px); }
+.guide-section-heading:focus { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.guide-toc ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 6px 0 0; }
+.guide-toc li { min-width: 0; }
 .guide-conversation { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .guide-conversation p { max-width: 90%; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; }
 .guide-conversation strong { display: block; }
 .guide-use-case { display: grid; gap: 14px; padding: 0; margin: 0; list-style: none; }
 .guide-use-case li { display: grid; gap: 8px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .guide-use-case h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; }
+.guide-use-case details .guide-conversation { margin: 8px 0; }
 .guide-use-case p { margin: 0; font-size: 14px; }
 .guide-example-message { display: grid; justify-items: start; gap: 6px; padding: 10px 12px; background: var(--accent-soft); border-radius: 12px; overflow-wrap: anywhere; }
 .guide-example-message > strong { color: var(--accent); font-size: 13px; }
