@@ -217,11 +217,11 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
               )}
               <div className="reply-prompt">
                 <div className="reply-prompt-actions">
-                  <button className="btn ghost small" type="button" aria-expanded={promptOpen} aria-controls={promptId}
+                  <button className="link small-link" type="button" aria-expanded={promptOpen} aria-controls={promptId}
                     onClick={() => setPromptOpen(!promptOpen)}>
                     {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
                   </button>
-                  <button className="btn small" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
+                  <button className="link small-link copy-line" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
                     {t('依頼文をコピー')}
                   </button>
                 </div>
