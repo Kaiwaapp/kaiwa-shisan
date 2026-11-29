@@ -235,25 +235,41 @@ function ReplyUseCase() {
   );
 }
 
-const MANUAL_CASE_STEPS = [
-  '話題一覧の「＋」で、新しい話題を開く。',
-  '本文に話したことを入力する。必要なら、相手やタグを付ける。',
-  '「保存」を押すと、話題一覧から見返せる。',
-];
-
 function ManualUseCase() {
   return (
     <section className="panel guide-card">
       <div className="guide-text">
         <h2 id="example-manual" className="guide-section-heading" tabIndex={-1}>{t('話したことをメモする')}</h2>
-        <p className="muted small">{t('会話のあと、次に覚えておきたいことを自分でサッと残せます。')}</p>
+        <p className="muted small">{t('みさきさんと駅前のカフェについて話したあと、次に会ったときのために記録しておく例です。')}</p>
       </div>
-      <img className="guide-example-shot" src={`${base}guide/manual-topic.webp`} width={600} height={576}
-        alt={t('カフェの話を手動で入力した、新しい話題の画面')} loading="lazy" />
-      <ol className="guide-list">
-        {MANUAL_CASE_STEPS.map((step, i) => (
-          <li key={step}><span className="guide-num" aria-hidden="true">{i + 1}</span>{t(step)}</li>
-        ))}
+      <ol className="guide-use-case">
+        <li>
+          <h3><span className="guide-num" aria-hidden="true">1</span>{t('会話のあとに内容を残す')}</h3>
+          <p>{t('話題一覧の「＋」で新規画面を開き、何を話したかを本文に、次にしたいことをメモに書きます。')}</p>
+          <img className="guide-example-shot" src={`${base}guide/manual-topic.webp`} width={600} height={873}
+            alt={t('カフェの話を手動で入力した、新しい話題の画面')} loading="lazy" />
+        </li>
+        <li>
+          <h3><span className="guide-num" aria-hidden="true">2</span>{t('相手やタグを付けて保存する')}</h3>
+          <p>{t('話した相手に「みさき」、タグに「カフェ」や「休日」、日付に話した日を入れます。本文だけでも保存できます。')}</p>
+          <div className="guide-example-message">
+            <strong>{t('あとで探す手がかり')}</strong>
+            <div className="chips">
+              <span className="chip person small">{t('みさき')}</span>
+              <span className="chip topic small">#{t('カフェ')}</span>
+              <span className="chip topic small">#{t('休日')}</span>
+            </div>
+          </div>
+        </li>
+        <li>
+          <h3><span className="guide-num" aria-hidden="true">3</span>{t('次に会う前に読み返す')}</h3>
+          <p>{t('話題一覧で「プリン」を検索したり、人の画面で「みさき」を開いたりすると、前に話した内容を見返せます。')}</p>
+          <img className="guide-example-shot" src={`${base}guide/manual-revisit.webp`} width={600} height={486}
+            alt={t('保存したカフェの話題を検索した画面')} loading="lazy" />
+          <div className="guide-conversation">
+            <p><strong className="muted small">{t('次に会ったとき')}</strong>{t('この前話したカフェのプリン、写真撮ってたので見てください。')}</p>
+          </div>
+        </li>
       </ol>
       <button type="button" className="link small-link" onClick={() => go('/new')}>{t('新しい話題')}</button>
     </section>
