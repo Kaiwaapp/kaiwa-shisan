@@ -60,6 +60,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const [text, setText] = useState(existing?.text ?? initialReply?.text ?? '');
   const [memo, setMemo] = useState(existing?.memo ?? initialReply?.memo ?? '');
   const [memoOpen, setMemoOpen] = useState(!!(existing?.memo ?? initialReply?.memo));
+  const [recordDetailsOpen, setRecordDetailsOpen] = useState(!!(existing || initialPrevious));
   const [replyNames] = useState(() => {
     const people = initialReply?.people.map((name) => ({ name, id: data.people.find((p) => normalize(p.name) === normalize(name))?.id })) ?? [];
     const tags = initialReply?.topics.map((name) => ({ name, id: data.topics.find((t) => normalize(t.name) === normalize(name))?.id })) ?? [];
@@ -85,6 +86,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const [imgErr, setImgErr] = useState('');
   const imgInput = useRef<HTMLInputElement>(null);
   const attachImages = async (files: Blob[]) => {
+    setRecordDetailsOpen(true);
     setImgErr('');
     setImgBusy((n) => n + files.length);
     for (const f of files) {
@@ -193,6 +195,8 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   }
 
   const hasContent = text.trim().length > 0 || title.trim().length > 0;
+  const speakerName = speaker?.kind === 'self' ? t('自分')
+    : data.people.find(({ id }) => id === speaker?.id)?.name ?? t('未設定');
   // 画像の貼り付け: AIの文字起こしがオンならそちら(設定により画像も添付)、オフなら画像として添付
   const onPaste = (e: ClipboardEvent) => {
     ai.onPaste(e);
@@ -292,7 +296,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           onPaste={onPaste}
           placeholder={t('話した内容を自由に書く')}
           ref={!existing ? autoFocusRef : undefined}
-          rows={6}
+          rows={existing || initialReply ? 6 : 4}
         />
         {((text.trim() && (feat.copy || 'share' in navigator)) || (showTitle && feat.copy && title.trim())) && (
           <div className="copy-row">
@@ -305,60 +309,6 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {feat.copy && text.trim() && <button type="button" className="link small-link copy-line" onClick={(e) => copyText(text, e.currentTarget)}>{t('⧉ 本文をコピー')}</button>}
           </div>
         )}
-        {showMemo && (memoOpen
-          ? <textarea className="textarea memo-field" rows={4} ref={!memo ? autoFocusRef : undefined} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t('メモ（相手の反応など）')} aria-label={t('メモ')} />
-          : <button type="button" className="link small-link memo-add" onClick={() => setMemoOpen(true)}>{t('＋ メモを書く')}</button>)}
-        {showMemo && feat.copy && memoOpen && memo.trim() && (
-          <button type="button" className="link small-link copy-line" onClick={(e) => copyText(memo, e.currentTarget)}>{t('⧉ メモをコピー')}</button>
-        )}
-        {feat.images && (
-          <div className="img-field">
-            <ImageStrip ids={imageIds} pending={pendingImages} onRemove={(x) => setImageIds((xs) => xs.filter((y) => y !== x))} />
-            <button type="button" className="btn small" disabled={imgBusy > 0} onClick={() => imgInput.current?.click()}>
-              {imgBusy > 0 ? t('画像を準備中…') : t('🖼 画像を添付')}
-            </button>
-            <input
-              ref={imgInput}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(e) => {
-                const files = [...(e.target.files ?? [])];
-                e.target.value = '';
-                if (files.length) void attachImages(files);
-              }}
-            />
-            {imgErr && <p className="ai-msg error">{imgErr}</p>}
-          </div>
-        )}
-        {!feat.images && imageIds.length > 0 && (
-          <p className="muted small">{t('画像{n}枚が付いています（設定の「話題」で画像の添付をオンにすると表示されます）', { n: imageIds.length })}</p>
-        )}
-        {ai.panel}
-        {feat.replyDemo && <ReplyDemo people={data.people.map((person) => person.name)} tags={data.topics.map((tag) => tag.name)}
-          onApply={(reply, people, tags) => {
-            setText((body) => body.trim() ? body + '\n\n' + reply : reply);
-            people.forEach(addPerson);
-            tags.forEach(addTopic);
-          }}
-        />}
-        {(newPeople.length > 0 || newTopics.length > 0) && (
-          <label className="toggle small-toggle">
-            <input type="checkbox" checked={feat.entryReadingFields} onChange={(e) => setFeature('entryReadingFields', e.target.checked)} />
-            {t('この画面で新規追加する人・タグの読み仮名欄を表示')}
-          </label>
-        )}
-        <section className="field">
-          <label htmlFor="entrySpeaker">{t('話した人')}</label>
-          <select id="entrySpeaker" className="select" value={speaker?.kind === 'self' ? 'self' : speaker?.id ?? ''}
-            onChange={(e) => setSpeaker(e.target.value === 'self' ? { kind: 'self' }
-              : e.target.value ? { kind: 'person', id: e.target.value } : null)}>
-            <option value="">{t('未設定')}</option>
-            <option value="self">{t('自分')}</option>
-            {data.people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </section>
         <section className="field">
           <label>{t('話した相手')}</label>
           <ComboPicker
@@ -389,12 +339,71 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           />
           {feat.entryReadingFields && <NewNameReadings names={newTopics} readings={topicReadings} onChange={setTopicReadings} auto={feat.readingTopic} />}
         </section>
-        <section className="field row">
-          <label htmlFor="talkedOn">{t('最初に話した日')}</label>
-          <input id="talkedOn" type="date" value={talkedOn} onChange={(e) => setTalkedOn(e.target.value || today())} />
-        </section>
-        <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
-          onPrevious={setPreviousId} onReply={setPreviousReply} onNavigate={navigateThread} />
+        {(newPeople.length > 0 || newTopics.length > 0) && (
+          <label className="toggle small-toggle">
+            <input type="checkbox" checked={feat.entryReadingFields} onChange={(e) => setFeature('entryReadingFields', e.target.checked)} />
+            {t('この画面で新規追加する人・タグの読み仮名欄を表示')}
+          </label>
+        )}
+        {showMemo && (memoOpen
+          ? <textarea className="textarea memo-field" rows={4} ref={!memo ? autoFocusRef : undefined} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t('メモ（相手の反応など）')} aria-label={t('メモ')} />
+          : <button type="button" className="link small-link memo-add" onClick={() => setMemoOpen(true)}>{t('＋ メモを書く')}</button>)}
+        {showMemo && feat.copy && memoOpen && memo.trim() && (
+          <button type="button" className="link small-link copy-line" onClick={(e) => copyText(memo, e.currentTarget)}>{t('⧉ メモをコピー')}</button>
+        )}
+        <details className="entry-details" open={recordDetailsOpen} onToggle={(e) => setRecordDetailsOpen(e.currentTarget.open)}>
+          <summary>{t('記録の詳細')} <span className="muted small">{t('話した人：{name}', { name: speakerName })}</span></summary>
+          <div className="form">
+            <section className="field">
+              <label htmlFor="entrySpeaker">{t('話した人')}</label>
+              <select id="entrySpeaker" className="select" value={speaker?.kind === 'self' ? 'self' : speaker?.id ?? ''}
+                onChange={(e) => setSpeaker(e.target.value === 'self' ? { kind: 'self' }
+                  : e.target.value ? { kind: 'person', id: e.target.value } : null)}>
+                <option value="">{t('未設定')}</option>
+                <option value="self">{t('自分')}</option>
+                {data.people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </section>
+            <section className="field row">
+              <label htmlFor="talkedOn">{t('最初に話した日')}</label>
+              <input id="talkedOn" type="date" value={talkedOn} onChange={(e) => setTalkedOn(e.target.value || today())} />
+            </section>
+            {feat.images && (
+              <div className="img-field">
+                <ImageStrip ids={imageIds} pending={pendingImages} onRemove={(x) => setImageIds((xs) => xs.filter((y) => y !== x))} />
+                <button type="button" className="btn small" disabled={imgBusy > 0} onClick={() => imgInput.current?.click()}>
+                  {imgBusy > 0 ? t('画像を準備中…') : t('🖼 画像を添付')}
+                </button>
+                <input
+                  ref={imgInput}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    const files = [...(e.target.files ?? [])];
+                    e.target.value = '';
+                    if (files.length) void attachImages(files);
+                  }}
+                />
+                {imgErr && <p className="ai-msg error">{imgErr}</p>}
+              </div>
+            )}
+            {!feat.images && imageIds.length > 0 && (
+              <p className="muted small">{t('画像{n}枚が付いています（設定の「話題」で画像の添付をオンにすると表示されます）', { n: imageIds.length })}</p>
+            )}
+            <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
+              onPrevious={setPreviousId} onReply={setPreviousReply} onNavigate={navigateThread} />
+          </div>
+        </details>
+        {ai.panel}
+        {feat.replyDemo && <ReplyDemo people={data.people.map((person) => person.name)} tags={data.topics.map((tag) => tag.name)}
+          onApply={(reply, people, tags) => {
+            setText((body) => body.trim() ? body + '\n\n' + reply : reply);
+            people.forEach(addPerson);
+            tags.forEach(addTopic);
+          }}
+        />}
         {existing && (
           <button className="btn danger block" onClick={remove}>
             {t('この話題を削除')}

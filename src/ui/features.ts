@@ -73,7 +73,7 @@ export const FEATURE_LABELS: Record<keyof Features, { label: string; note: strin
   memo: { label: '話題のメモ', note: '話題の本文とは別に、相手の反応などを書いておく欄' },
   copy: { label: 'コピーボタン', note: '一覧と話題を開いた画面のコピーボタン' },
   images: { label: '画像の添付', note: '話題に写真やスクショを添付する機能' },
-  replyShortcut: { label: '返信案を取り込む', note: '話題一覧にチャットAIと考えた返信案を取り込むボタンを表示する' },
+  replyShortcut: { label: 'AI返信サポート', note: '話題一覧に、チャットAIへの返信相談や保存を始めるボタンを表示する' },
   replyDemo: { label: 'AIチャットのお試し小窓', note: '話題の記録画面にAIチャットのお試しボタンを表示する' },
   calendarHistory: { label: 'カレンダーに話題の履歴を表示', note: 'カレンダーの日付を選ぶと、その日に話した記録を表示する' },
   pressHint: { label: '長押し操作の案内', note: 'まだ確認していない場合、一覧に長押し操作の案内を表示する' },

@@ -28,7 +28,7 @@ const GUIDE: Section[] = [
     ],
     spots: [
       { x: 6.4, y: 3.2, text: '★ お気に入りだけを見る' },
-      { x: 15.4, y: 2.9, text: 'All フォルダに関係なく全部を見る' },
+      { x: 15.4, y: 2.9, text: '「すべて」でフォルダに関係なく全部を見る' },
       { x: 81.4, y: 3.2, text: 'フォルダを作る' },
       { x: 92, y: 3.2, text: '選択：まとめてピン留め・移動・削除' },
       { x: 0, y: 10.1, text: '本文・人・タグで検索（読み仮名でも）' },
@@ -196,7 +196,7 @@ function ReplyUseCase() {
         </li>
         <li>
           <h3><span className="guide-num" aria-hidden="true">2</span>{t('保存済みの話題をチャットAIに渡す')}</h3>
-          <p>{t('「返信案を取り込む」で「保存済みの話題を渡して探す」をオンにします。ファイルを選ぶ場合は、書き出したファイルとコピーした依頼文を同じチャットに送ります。')}</p>
+          <p>{t('「AI返信サポート」で「残した話から返信を考える」を選びます。ファイルで話題を渡す場合は、書き出したファイルと依頼文を同じチャットに送ります。')}</p>
           <img className="guide-example-shot" src={`${base}guide/reply-file.webp`} width={600} height={677}
             alt={t('依頼文のコピーと話題ファイルの書き出し画面')} loading="lazy" />
           <div className="guide-example-message">
@@ -230,7 +230,7 @@ function ReplyUseCase() {
             alt={t('チャットAIと考えた返信案の取り込み確認画面')} loading="lazy" />
         </li>
       </ol>
-      <button type="button" className="link small-link" onClick={() => go('/import/reply')}>{t('返信案を取り込む')}</button>
+      <button type="button" className="link small-link" onClick={() => go('/import/reply')}>{t('AI返信サポート')}</button>
     </section>
   );
 }

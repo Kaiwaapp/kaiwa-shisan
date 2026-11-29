@@ -88,15 +88,15 @@ html, body { overscroll-behavior-y: none; }
 .link { color: var(--accent); font-size: 16px; padding: 6px 0; }
 .link.strong { font-weight: 700; }
 
-.entry-search-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
-.entry-search-row > .search { flex: 1; min-width: 0; margin: 0; }
+.entry-search-row { display: grid; grid-template-columns: minmax(0, 1fr); margin: 4px 0 12px; }
+.entry-search-row > .search { margin: 0; }
 .reply-import-shortcut {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  flex: none; min-height: 44px; padding-inline: 8px; border-radius: 10px;
-  color: var(--accent); background: var(--accent-soft); font-size: 12px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-self: end; gap: 6px;
+  min-height: 44px; padding-inline: 6px; border-radius: 8px;
+  color: var(--accent); font-size: 13px; font-weight: 650;
 }
-.reply-import-shortcut .icon { font-size: 16px; }
-.reply-import-shortcut:active { background: var(--line); }
+.reply-import-shortcut .icon { font-size: 17px; }
+.reply-import-shortcut:active { background: var(--accent-soft); }
 .search { position: relative; margin: 4px 0 12px; }
 .search input {
   width: 100%; padding: 10px 36px 10px 14px; border-radius: 12px;
@@ -165,6 +165,13 @@ html, body { overscroll-behavior-y: none; }
 .empty { color: var(--muted); text-align: center; padding: 48px 16px; font-size: 15px; }
 
 .form { display: flex; flex-direction: column; gap: 14px; }
+.entry-details { border-block-start: 1px solid var(--line); }
+.entry-details summary {
+  min-height: 44px; padding: 10px 2px; cursor: pointer; color: var(--accent);
+  font-size: 14px; font-weight: 700;
+}
+.entry-details summary > .muted { margin-inline-start: 8px; font-weight: 400; }
+.entry-details[open] > .form { padding-block: 8px 4px; }
 .field label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 2px 6px; }
 .field.row { display: flex; align-items: center; justify-content: space-between; }
 .field.row label { margin: 0; }
@@ -487,7 +494,12 @@ body.dragging { cursor: grabbing; }
 .row-input input { flex: 1; min-width: 0; }
 .toggle.toggle-main { font-weight: 700; }
 .toggle.main { font-weight: 700; padding-bottom: 0; } /* 画面全体の .main の余白が付かないように */
-.sub-toggles { display: flex; flex-direction: column; gap: 10px; padding-left: 30px; }
+.sub-toggles {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  margin-inline-start: 10px; padding-inline-start: 18px; border-inline-start: 1px solid var(--line);
+}
+.sub-toggles .toggle { align-items: flex-start; }
+.sub-toggles .toggle input { margin-top: 2px; flex: none; }
 .organize-group h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .badge-new { font-size: 11px; font-weight: 700; color: var(--topic); background: var(--topic-soft); border-radius: 999px; padding: 2px 8px; }
 .organize-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -584,8 +596,6 @@ body.dragging { cursor: grabbing; }
 .img-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .img-viewer-close { position: absolute; top: calc(var(--safe-t) + 10px); right: 12px; background: rgba(255,255,255,.15); color: #fff; border: none; border-radius: 16px; padding: 6px 14px; font-size: 15px; }
 .img-count { font-size: 12px; color: var(--muted); }
-.toggle.nested { align-items: flex-start; padding-left: 30px; }
-.toggle.nested input { margin-top: 1px; flex: none; }
 /* 件数と並べ替えは1行。iPhoneでは並べ替えのselectが16px固定で一番長い選択肢の幅まで広がるので幅の上限を付ける */
 .toolbar .count { flex: none; }
 .sort { min-width: 0; }
@@ -641,7 +651,7 @@ body.dragging { cursor: grabbing; }
 /* 設定 > 機能とカスタマイズ: グループの見出し(折りたたみ)とその下の欄 */
 .feature-group .fold-header { margin-bottom: 4px; }
 .feature-item { display: flex; flex-direction: column; gap: 8px; }
-.feature-item .small-btn { margin-left: 30px; width: auto; }
+.feature-item .small-btn { margin-inline-start: 30px; width: auto; }
 
 /* おすすめのタグ(PresetTopics.tsx) */
 .preset-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -17,32 +17,42 @@ export function FeaturesScreen({ group }: { group?: string }) {
   );
 }
 
+const SCHEDULE_OPTIONS: (keyof Features)[] = ['scheduleToday', 'todo', 'calendarHistory'];
+
 function FeatureGroup({ items }: { items: (keyof Features)[] }) {
   const feat = useFeatures();
+  const scheduleOptions = items.includes('schedule') ? items.filter((key) => SCHEDULE_OPTIONS.includes(key)) : [];
+  const renderFeature = (key: keyof Features) => (
+    <div key={key} className="feature-item">
+      <label className="toggle feature">
+        <input type="checkbox" checked={feat[key]} onChange={(e) => setFeature(key, e.target.checked)} />
+        <span>
+          {t(FEATURE_LABELS[key].label)}
+          <span className="muted small block-note">{t(FEATURE_LABELS[key].note)}</span>
+        </span>
+      </label>
+      {key === 'presetHint' && (
+        <button className="btn block small-btn" onClick={() => go('/topics/presets')}>{t('おすすめのタグから登録')}</button>
+      )}
+      {key === 'relations' && feat.relations && (
+        <button className="btn block small-btn" onClick={() => go('/settings/relations')}>{t('関係の選択肢を編集')}</button>
+      )}
+      {key === 'profile' && feat.profile && (
+        <button className="btn block small-btn" onClick={() => go('/settings/profile')}>{t('プロフィールの項目を編集')}</button>
+      )}
+      {key === 'schedule' && scheduleOptions.length > 0 && (
+        <div className="sub-toggles" role="group" aria-label={t('予定')}>
+          {scheduleOptions.map(renderFeature)}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-        <section className="panel">
-          <div className="feature-toggles">
-            {items.map((k) => (
-              <div key={k} className="feature-item">
-                <label className="toggle feature">
-                  <input type="checkbox" checked={feat[k]} onChange={(e) => setFeature(k, e.target.checked)} />
-                  <span>
-                    {t(FEATURE_LABELS[k].label)}
-                    <span className="muted small block-note">{t(FEATURE_LABELS[k].note)}</span>
-                  </span>
-                </label>
-                {k === 'presetHint' && (
-                  <button className="btn block small-btn" onClick={() => go('/topics/presets')}>{t('おすすめのタグから登録')}</button>
-                )}
-                {k === 'relations' && feat.relations && (
-                  <button className="btn block small-btn" onClick={() => go('/settings/relations')}>{t('関係の選択肢を編集')}</button>
-                )}
-                {k === 'profile' && feat.profile && (
-                  <button className="btn block small-btn" onClick={() => go('/settings/profile')}>{t('プロフィールの項目を編集')}</button>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+    <section className="panel">
+      <div className="feature-toggles">
+        {items.filter((key) => !scheduleOptions.includes(key)).map(renderFeature)}
+      </div>
+    </section>
   );
 }

@@ -31,8 +31,8 @@ function ReplyImportShortcut() {
   if (!replyShortcut || sel.active) return null;
   return (
     <button type="button" className="reply-import-shortcut" onClick={() => go('/import/reply')}>
-      <Icon name="import" />
-      <span>{t('返信案を取り込む')}</span>
+      <Icon name="reply" />
+      <span>{t('AI返信サポート')}</span>
     </button>
   );
 }
