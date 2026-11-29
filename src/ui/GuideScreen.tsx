@@ -179,14 +179,6 @@ const GUIDE: Section[] = [
 
 const base = import.meta.env.BASE_URL;
 
-const REPLY_USE_CASE = [
-  '届いたメッセージをチャットAIに貼り付けて、返信を相談する。',
-  '話題一覧の「返信案を取り込む」から「依頼用プロンプト作成」を開き、コピーした依頼文を同じAIチャットに送る。',
-  '保存済みの話題から候補を探したいときは、「保存済みの話題を渡して探す」を選び、AIに今回の相手に合う話題を探してもらう。',
-  'チャットAIが返した返信案を読み、使いたい文を選ぶ。',
-  'AIが返した「会話資産で開く」リンクから、本文・相手・タグを確認して取り込む。',
-];
-
 function ReplyUseCase() {
   return (
     <section className="panel guide-card">
@@ -194,14 +186,41 @@ function ReplyUseCase() {
         <h2>{t('AIで返信を考えて、次の会話に活かす')}</h2>
         <p className="muted small">{t('休日の過ごし方を聞かれたときの返信を、話題として残す例です。')}</p>
       </div>
-      <div className="guide-conversation">
-        <p><strong className="muted small">{t('相手のメッセージ')}</strong>{t('お休みの日は何してるんですか？')}</p>
-        <p><strong className="muted small">{t('チャットAIの返信案')}</strong>{t('最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。')}</p>
-      </div>
-      <ol className="guide-list">
-        {REPLY_USE_CASE.map((step, i) => (
-          <li key={step}><span className="guide-num">{i + 1}</span>{t(step)}</li>
-        ))}
+      <ol className="guide-use-case">
+        <li>
+          <h3><span className="guide-num" aria-hidden="true">1</span>{t('チャットAIに返信を相談する')}</h3>
+          <div className="guide-conversation">
+            <p><strong className="muted small">{t('相手のメッセージ')}</strong>{t('お休みの日は何してるんですか？')}</p>
+          </div>
+          <p>{t('届いたメッセージをチャットAIに貼り付けて、返信を相談する。')}</p>
+        </li>
+        <li>
+          <h3><span className="guide-num" aria-hidden="true">2</span>{t('保存済みの話題をチャットAIに渡す')}</h3>
+          <p>{t('「返信案を取り込む」で「保存済みの話題を渡して探す」をオンにします。ファイルを選ぶ場合は、書き出したファイルとコピーした依頼文を同じチャットに送ります。')}</p>
+          <img className="guide-example-shot" src={`${base}guide/reply-file.webp`} width={600} height={677}
+            alt={t('依頼文のコピーと話題ファイルの書き出し画面')} loading="lazy" />
+          <div className="guide-example-message">
+            <strong>{t('チャットAIに送る内容（要約）')}</strong>
+            <span className="chip folder small">kaiwa-shisan-topics.json</span>
+            <p>{t('添付した記録から、この会話に合う話題を最大3件探してください。候補と理由を示し、返信案はリンクで返してください。')}</p>
+          </div>
+        </li>
+        <li>
+          <h3><span className="guide-num" aria-hidden="true">3</span>{t('候補と返信案を確認する')}</h3>
+          <div className="guide-example-message">
+            <strong>{t('チャットAIの返答イメージ')}</strong>
+            <p>{t('候補：駅前で見つけたカフェ')}</p>
+            <p>{t('理由：休日にしたことを自然に話せるから。')}</p>
+            <p>{t('最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。')}</p>
+            <span className="guide-example-link">{t('会話資産で開く')} ↗</span>
+          </div>
+        </li>
+        <li>
+          <h3><span className="guide-num" aria-hidden="true">4</span>{t('返信案を話題として保存する')}</h3>
+          <p>{t('AIが返した「会話資産で開く」リンクから、本文・相手・タグを確認して取り込む。')}</p>
+          <img className="guide-example-shot" src={`${base}guide/reply-review.webp`} width={600} height={465}
+            alt={t('チャットAIと考えた返信案の取り込み確認画面')} loading="lazy" />
+        </li>
       </ol>
       <button type="button" className="link small-link" onClick={() => go('/import/reply')}>{t('返信案を取り込む')}</button>
     </section>

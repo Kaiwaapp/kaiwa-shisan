@@ -4,6 +4,19 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  'チャットAIに返信を相談する': 'Ask chat AI about your reply',
+  '保存済みの話題をチャットAIに渡す': 'Give the chat AI your saved topics',
+  '「返信案を取り込む」で「保存済みの話題を渡して探す」をオンにします。ファイルを選ぶ場合は、書き出したファイルとコピーした依頼文を同じチャットに送ります。': 'In Import reply drafts, turn on Search saved topics. If you choose the file option, send the exported file and copied prompt in the same chat.',
+  '依頼文のコピーと話題ファイルの書き出し画面': 'App screen for copying the prompt and exporting the topics file',
+  'チャットAIに送る内容（要約）': 'Message to chat AI (abridged)',
+  '添付した記録から、この会話に合う話題を最大3件探してください。候補と理由を示し、返信案はリンクで返してください。': 'Find up to three topics in the attached records that suit this conversation. Explain why they fit and return the reply draft in a link.',
+  '候補と返信案を確認する': 'Review suggestions and the draft',
+  'チャットAIの返答イメージ': 'Example chat AI response',
+  '候補：駅前で見つけたカフェ': 'Suggestion: A café I found near the station',
+  '理由：休日にしたことを自然に話せるから。': 'Why it fits: It is a natural way to talk about what you did on your day off.',
+  '会話資産で開く': 'Open in Kaiwa Shisan',
+  '返信案を話題として保存する': 'Save the draft as a topic',
+  'チャットAIと考えた返信案の取り込み確認画面': 'App screen for reviewing a reply draft before import',
   'チャットAIと考えた返信案': 'Reply drafts prepared with chat AI',
   '返信案を取り込む方法': 'How to import a reply draft',
   '話した人': 'Speaker',
