@@ -4,6 +4,14 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  '使い方の例：AIで返信を考えて、次の会話に活かす': 'Example: Draft a reply with AI and reuse it in another conversation',
+  '休日の過ごし方を聞かれたときの返信を、話題として残す例です。': 'This example saves a reply to a question about how you spend your days off.',
+  'お休みの日は何してるんですか？': 'What do you usually do on your days off?',
+  '最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。': 'I have been exploring local cafés lately. The pudding at the café by the station was so good that I want to go back.',
+  '届いたメッセージをチャットAIに貼り付けて、返信を相談する。': 'Paste the message into your chat AI and ask for help drafting a reply.',
+  '話題一覧の「AI返信を取り込む」から「依頼用プロンプト作成」を開き、コピーした依頼文を同じAIチャットに送る。': 'From the topic list, open Import AI replies and then Prepare the AI prompt. Copy the prompt into the same AI chat.',
+  'AIが返した「会話資産で開く」リンクから、本文・相手・タグを確認して取り込む。': 'Open the returned link, then review the reply, people, and tags before importing.',
+  '別の会話で返信に迷ったら、「保存済みの話題をすべて渡して探す」を選び、AIに今回の相手に合う話題を探してもらう。': 'When drafting another reply, select Search all saved topics and ask the AI to find topics that suit the new conversation.',
   '保存済み記録は、添付した {filename} にあります。': 'The saved records are in the attached {filename} file.',
   '話題の渡し方': 'How to send the topics',
   '依頼文に含める': 'Include in the prompt',
