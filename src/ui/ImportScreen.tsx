@@ -16,6 +16,7 @@ import { copyText } from './interact';
 import { downloadFile, exportBackup } from './backupUi';
 import { useAiSettings } from './AiTools';
 import { makeReplyPrompt, SAVED_TOPICS_FILENAME } from './replyPrompt';
+import { useFeatures } from './features';
 import { addDict, t } from '../i18n';
 import enImport from '../i18n/en-import';
 import './import.css';
@@ -457,6 +458,7 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
   const store = useStore();
   const data = useData();
   const [ai] = useAiSettings();
+  const { folders } = useFeatures();
 
   // 読み方の設定
   const chat: LineChat | null = useMemo(() => (source === 'line' ? parseLine(raw) : null), [source, raw]);
@@ -539,19 +541,19 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
           return;
         }
       }
-      const folder = folderMode === 'new'
+      const folder = folders && folderMode === 'new'
         ? { newName: folderName.trim() || defaultName, parentId: null }
-        : { id: folderId || null };
+        : { id: folders ? folderId || null : null };
       const latestTags = new Set(store.snapshot.topics.map(({ name }) => normalize(name)));
       const accepted = restrictTags ? chosen.map((draft) => keepKnownReplyTags(draft, latestTags)) : chosen;
       const r = await store.importDrafts(accepted.map((d) => ({ ...d, aiTopics: d.topics.length > 0 })), folder);
-      onDone(r, folderMode === 'new' ? r.folderIds[0] : folderId || null, chosen.length);
+      onDone(r, 'newName' in folder ? r.folderIds[0] : folder.id, chosen.length);
     } finally {
       setBusy(false);
     }
   };
 
-  const destination = (
+  const destination = folders && (
     <section className="panel">
       <h2>{t('取り込み先')}</h2>
       <label className="toggle">

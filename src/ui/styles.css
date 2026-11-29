@@ -597,7 +597,8 @@ body.dragging { cursor: grabbing; }
 .img-count { font-size: 12px; color: var(--muted); }
 /* 件数と並べ替えは1行。iPhoneでは並べ替えのselectが16px固定で一番長い選択肢の幅まで広がるので幅の上限を付ける */
 .toolbar .count { flex: none; }
-.entry-toolbar .count { flex: 0 1 auto; min-width: 0; }
+/* 件数は省略せず、幅の調整は並べ替えの選択欄に任せる。 */
+.entry-toolbar .count { overflow: visible; text-overflow: clip; }
 .entry-toolbar .sort { margin-inline-start: auto; }
 .sort { min-width: 0; }
 .sort select { max-width: 11em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
