@@ -16,6 +16,7 @@ import { copyText } from './interact';
 import { downloadFile, exportBackup } from './backupUi';
 import { useAiSettings } from './AiTools';
 import { makeReplyPrompt, SAVED_TOPICS_FILENAME } from './replyPrompt';
+import { LocalTopicSearch } from './LocalTopicSearch';
 import { useFeatures } from './features';
 import { addDict, t } from '../i18n';
 import enImport from '../i18n/en-import';
@@ -151,6 +152,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
             <p>{t('返信の相談、話題の検索、保存など、チャットAIに頼みたい工程を選べます。')}</p>
             <button type="button" className="link small-link" onClick={() => go('/settings/examples')}>{t('活用例を見る')}</button>
           </div>
+          <LocalTopicSearch data={data} />
           <section className="reply-prompt-settings">
             <div className="reply-prompt-header">
               <button className="link reply-prompt-toggle" type="button" aria-expanded={promptSettings === 'open'}

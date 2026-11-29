@@ -65,3 +65,13 @@
 .reply-flow p { margin: 0; color: var(--muted); font-size: 14px; }
 .reply-save-options-title { margin: 0; font-size: 13px; color: var(--muted); }
 .reply-history-download { align-self: flex-start; }
+
+.local-topic-search > summary { min-height: 44px; padding-block: 10px; }
+.local-topic-form { margin-top: 10px; gap: 8px; }
+.local-topic-form p { margin: 0; }
+.local-topic-form textarea { display: block; min-height: 0; margin-block-start: 4px; }
+.local-topic-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.local-topic-results li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.local-topic-results li > .link { flex: 1; min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.local-topic-results li > .link > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.local-topic-results li > .btn { flex: none; }
