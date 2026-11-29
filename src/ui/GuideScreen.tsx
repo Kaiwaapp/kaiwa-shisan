@@ -183,7 +183,7 @@ function ReplyUseCase() {
   return (
     <section className="panel guide-card">
       <div className="guide-text">
-        <h2>{t('AIで返信を考えて、次の会話に活かす')}</h2>
+        <h2 id="example-reply" className="guide-section-heading" tabIndex={-1}>{t('返信に迷ったとき')}</h2>
         <p className="muted small">{t('休日の過ごし方を聞かれたときの返信を、話題として残す例です。')}</p>
       </div>
       <ol className="guide-use-case">
@@ -214,6 +214,14 @@ function ReplyUseCase() {
             <p>{t('最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。')}</p>
             <span className="guide-example-link">{t('会話資産で開く')} ↗</span>
           </div>
+          <details className="howto">
+            <summary>{t('使えそうな話題が見つからなかったら')}</summary>
+            <div className="guide-conversation">
+              <p><strong className="muted small">{t('チャットAI')}</strong>{t('使えそうな話題が見つかりませんでした。最近、休みの日は何をしていましたか？')}</p>
+              <p><strong className="muted small">{t('自分')}</strong>{t('近所のカフェでプリンを食べました。その話を自然に伝えたいです。')}</p>
+            </div>
+            <p>{t('最近あったことや伝えたいことを伝えて、同じチャットで返信を一緒に考えます。できた返信案は次の手順で保存できます。')}</p>
+          </details>
         </li>
         <li>
           <h3><span className="guide-num" aria-hidden="true">4</span>{t('返信案を話題として保存する')}</h3>
@@ -227,12 +235,63 @@ function ReplyUseCase() {
   );
 }
 
+const MANUAL_CASE_STEPS = [
+  '話題一覧の「＋」で、新しい話題を開く。',
+  '本文に話したことを入力する。必要なら、相手やタグを付ける。',
+  '「保存」を押すと、話題一覧から見返せる。',
+];
+
+function ManualUseCase() {
+  return (
+    <section className="panel guide-card">
+      <div className="guide-text">
+        <h2 id="example-manual" className="guide-section-heading" tabIndex={-1}>{t('話したことをメモする')}</h2>
+        <p className="muted small">{t('会話のあと、次に覚えておきたいことを自分でサッと残せます。')}</p>
+      </div>
+      <img className="guide-example-shot" src={`${base}guide/manual-topic.webp`} width={600} height={576}
+        alt={t('カフェの話を手動で入力した、新しい話題の画面')} loading="lazy" />
+      <ol className="guide-list">
+        {MANUAL_CASE_STEPS.map((step, i) => (
+          <li key={step}><span className="guide-num" aria-hidden="true">{i + 1}</span>{t(step)}</li>
+        ))}
+      </ol>
+      <button type="button" className="link small-link" onClick={() => go('/new')}>{t('新しい話題')}</button>
+    </section>
+  );
+}
+
+function GuideContents({ sections }: { sections: { id: string; title: string }[] }) {
+  return (
+    <nav className="panel guide-toc" aria-label={t('目次')}>
+      <h2>{t('目次')}</h2>
+      <ul>
+        {sections.map(({ id, title }) => (
+          <li key={id}>
+            <button className="link small-link" type="button" onClick={() => {
+              const heading = document.getElementById(id);
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView({ block: 'start' });
+            }}>{t(title)}</button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export default function GuideScreen({ examples = false }: { examples?: boolean }) {
   if (examples) {
     return (
       <div className="screen">
         <Header title={t('活用例')} left={<button className="link" onClick={() => back('/settings')}>{t('‹ 戻る')}</button>} />
-        <ReplyUseCase />
+        <div className="form">
+          <GuideContents sections={[
+            { id: 'example-reply', title: '返信に迷ったとき' },
+            { id: 'example-manual', title: '話したことをメモする' },
+          ]} />
+          <ReplyUseCase />
+          <ManualUseCase />
+        </div>
       </div>
     );
   }
@@ -240,10 +299,11 @@ export default function GuideScreen({ examples = false }: { examples?: boolean }
     <div className="screen">
       <Header title={t('操作ガイド')} left={<button className="link" onClick={() => back('/settings')}>{t('‹ 戻る')}</button>} />
       <div className="form">
+        <GuideContents sections={GUIDE.map((g) => ({ id: `guide-${g.key}`, title: g.title }))} />
         {GUIDE.map((g) => (
           <section key={g.key} className="panel guide-card">
             <div className="guide-text">
-              <h2>{t(g.title)}</h2>
+              <h2 id={`guide-${g.key}`} className="guide-section-heading" tabIndex={-1}>{t(g.title)}</h2>
               <p className="muted small">{t(g.lead)}</p>
             </div>
             {g.img && (

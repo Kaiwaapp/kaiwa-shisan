@@ -4,6 +4,18 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  '目次': 'Contents',
+  '話したことをメモする': 'Make a note of a conversation',
+  '会話のあと、次に覚えておきたいことを自分でサッと残せます。': 'Jot down what you want to remember after a conversation.',
+  'カフェの話を手動で入力した、新しい話題の画面': 'New topic screen with a café note entered by hand',
+  '話題一覧の「＋」で、新しい話題を開く。': 'Tap the plus button in the topic list to open a new topic.',
+  '本文に話したことを入力する。必要なら、相手やタグを付ける。': 'Enter what you talked about. Add people or tags if you need them.',
+  '「保存」を押すと、話題一覧から見返せる。': 'Tap Save to find the note again in your topic list.',
+  '使えそうな話題が見つからなかったら': 'If no saved topic fits',
+  'チャットAI': 'Chat AI',
+  '使えそうな話題が見つかりませんでした。最近、休みの日は何をしていましたか？': 'I could not find a suitable topic. What have you done on your days off lately?',
+  '近所のカフェでプリンを食べました。その話を自然に伝えたいです。': 'I had pudding at a nearby café. I want to mention it naturally.',
+  '最近あったことや伝えたいことを伝えて、同じチャットで返信を一緒に考えます。できた返信案は次の手順で保存できます。': 'Tell the AI what you have been doing or want to say, then draft the reply together in the same chat. You can save it in the next step.',
   'チャットAIに返信を相談する': 'Ask chat AI about your reply',
   '保存済みの話題をチャットAIに渡す': 'Give the chat AI your saved topics',
   '「返信案を取り込む」で「保存済みの話題を渡して探す」をオンにします。ファイルを選ぶ場合は、書き出したファイルとコピーした依頼文を同じチャットに送ります。': 'In Import reply drafts, turn on Search saved topics. If you choose the file option, send the exported file and copied prompt in the same chat.',
@@ -39,7 +51,7 @@ const en: Record<string, string> = {
   '前の話題を検索': 'Search for a previous topic',
   '検索して話題を絞り込んでください': 'Search to narrow down the topics.',
   '相手の返信（任意）': 'Their reply (optional)',
-  'AIで返信を考えて、次の会話に活かす': 'Draft a reply with AI and reuse it in another conversation',
+  '返信に迷ったとき': 'When you are unsure what to say',
   '休日の過ごし方を聞かれたときの返信を、話題として残す例です。': 'This example saves a reply to a question about how you spend your days off.',
   'お休みの日は何してるんですか？': 'What do you usually do on your days off?',
   '最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。': 'I have been exploring local cafés lately. The pudding at the café by the station was so good that I want to go back.',
