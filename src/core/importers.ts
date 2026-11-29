@@ -71,6 +71,10 @@ export function parseReplyDrafts(raw: string): ImportDraft[] {
   return drafts;
 }
 
+export function keepKnownReplyTags(draft: ImportDraft, knownTags: ReadonlySet<string>): ImportDraft {
+  return { ...draft, topics: draft.topics.filter((name) => knownTags.has(normalize(name))) };
+}
+
 export type TextSplit = 'blank' | 'marker' | 'none';
 
 const DATE_RE = /^\s*(\d{4})[/.\-年](\d{1,2})[/.\-月](\d{1,2})日?/;

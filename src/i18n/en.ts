@@ -4,6 +4,12 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  '取り込みでは既存のタグだけを使います。新規タグは除外されます。': 'Only existing tags are used. New tags are excluded from this import.',
+  '依頼用プロンプト作成': 'Prepare the AI prompt',
+  '新規タグの登録を許可する': 'Allow new tags',
+  'tagsにはこの一覧にあるタグだけを使ってください。合うものがなければ空配列にしてください。': 'Only use tags from this list. Return an empty tags array if none apply.',
+  '既存タグの一覧がないため、tagsは空配列にしてください。': 'No existing tags were provided, so return an empty tags array.',
+  '「依頼用プロンプト作成」を開き、「依頼文をコピー」でコピーしてチャットAIに送る': 'Open Prepare the AI prompt, tap Copy prompt, and send it to the chat AI.',
   '返信案{n}を取り込む': 'Import reply {n}',
   '本文': 'Text',
   '読点またはカンマ区切り': 'Separate names with commas',
