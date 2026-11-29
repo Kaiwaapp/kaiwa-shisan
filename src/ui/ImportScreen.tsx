@@ -445,6 +445,29 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
     }
   };
 
+  const destination = (
+    <section className="panel">
+      <h2>{t('取り込み先')}</h2>
+      <label className="toggle">
+        <input type="radio" name="folder" checked={folderMode === 'new'} onChange={() => setFolderMode('new')} />
+        <span>{t('新しいフォルダを作る')}</span>
+      </label>
+      {folderMode === 'new' && (
+        <section className="field"><input value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder={defaultName} /></section>
+      )}
+      <label className="toggle">
+        <input type="radio" name="folder" checked={folderMode === 'existing'} onChange={() => setFolderMode('existing')} />
+        <span>{t('今あるフォルダに入れる')}</span>
+      </label>
+      {folderMode === 'existing' && (
+        <select className="select block" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
+          <option value="">{t('一番上（フォルダなし）')}</option>
+          {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
+      )}
+    </section>
+  );
+
   return (
     <div className="form">
       <div className="import-summary">
@@ -520,87 +543,116 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
         )}
       </section>}
 
-      <section className="panel">
-        <h2>{t('取り込み先')}</h2>
-        <label className="toggle">
-          <input type="radio" name="folder" checked={folderMode === 'new'} onChange={() => setFolderMode('new')} />
-          <span>{t('新しいフォルダを作る')}</span>
-        </label>
-        {folderMode === 'new' && (
-          <section className="field"><input value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder={defaultName} /></section>
-        )}
-        <label className="toggle">
-          <input type="radio" name="folder" checked={folderMode === 'existing'} onChange={() => setFolderMode('existing')} />
-          <span>{t('今あるフォルダに入れる')}</span>
-        </label>
-        {folderMode === 'existing' && (
-          <select className="select block" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-            <option value="">{t('一番上（フォルダなし）')}</option>
-            {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </select>
-        )}
-      </section>
+      {source !== 'reply' && destination}
 
-      <div className="section-title">{t('取り込む話題（チェックを外すと除外・タイトルは任意）')}</div>
-      <ul className="import-list">
-        {drafts.slice(0, limit).map((d) => (
-          <li key={d.key} className={`import-item ${d.include ? '' : 'off'}`}>
-            <label className="import-check">
-              <input type="checkbox" checked={d.include} onChange={(e) => edit(d.key, { include: e.target.checked })} />
-            </label>
-            <div className="import-body">
-              <input
-                className="import-title"
-                value={d.title}
-                placeholder={d.text.split('\n')[0].slice(0, 40)}
-                onChange={(e) => edit(d.key, { title: e.target.value })}
-              />
-              {source === 'reply' ? (
-                <>
-                  <label className="field">{t('返信文')}
-                    <textarea className="textarea" value={d.text} onChange={(e) => edit(d.key, { text: e.target.value })} />
-                  </label>
-                  {d.memo !== undefined && <label className="field">{t('メモ（シチュエーション）')}
-                    <textarea className="textarea" value={d.memo} onChange={(e) => edit(d.key, { memo: e.target.value })} />
-                  </label>}
-                  <label className="field">{t('相手（読点またはカンマ区切り）')}
-                    <input defaultValue={d.people.join('、')} onChange={(e) => edit(d.key, { people: splitNames(e.target.value) })} />
-                  </label>
-                  <label className="field">{t('タグ（読点またはカンマ区切り）')}
-                    <input defaultValue={d.topics.join('、')} onChange={(e) => edit(d.key, { topics: splitNames(e.target.value).map((name) => name.replace(/^#/, '').trim()).filter(Boolean) })} />
-                  </label>
-                </>
-              ) : <p className="import-text">{d.text}</p>}
-              <div className="chips">
-                <input
-                  className="import-date"
-                  type="date"
-                  value={d.talkedOn}
-                  onChange={(e) => e.target.value && edit(d.key, { talkedOn: e.target.value })}
-                />
-                {d.people.map((name) => (
-                  <span key={name} className="chip person small">
-                    <NameWithReading name={name} reading={d.personReadings?.get(normalize(name))} />
-                  </span>
-                ))}
-                {d.topics.map((name) => (
-                  <span key={name} className="chip topic small">
-                    <NameWithReading name={'#' + name} reading={d.topicReadings?.get(normalize(name))} />
-                  </span>
-                ))}
+      {source === 'reply' && (
+        <div className="form reply-review">
+          {drafts.slice(0, limit).map((d, index) => (
+            <section className={drafts.length > 1 ? 'panel form' : 'form'} key={d.key}>
+              {drafts.length > 1 && (
+                <label className="toggle">
+                  <input type="checkbox" checked={d.include} onChange={(e) => edit(d.key, { include: e.target.checked })} />
+                  {t('返信案{n}を取り込む', { n: index + 1 })}
+                </label>
+              )}
+              <label className="field">
+                {t('タイトル')}
+                <input value={d.title} onChange={(e) => edit(d.key, { title: e.target.value })} placeholder={t('タイトル（なくてもOK）')} />
+              </label>
+              <label className="field">
+                {t('本文')}
+                <textarea className="textarea" rows={5} value={d.text} onChange={(e) => edit(d.key, { text: e.target.value })} />
+              </label>
+              <label className="field">
+                {t('メモ')}
+                <textarea className="textarea memo-field" rows={3} value={d.memo ?? ''} onChange={(e) => edit(d.key, { memo: e.target.value })} placeholder={t('メモ（シチュエーション）')} />
+              </label>
+              <div className="field">
+                <label>
+                  {t('話した相手')}
+                  <input defaultValue={d.people.join('、')} onChange={(e) => edit(d.key, { people: splitNames(e.target.value) })} placeholder={t('読点またはカンマ区切り')} />
+                </label>
+                <div className="chips">
+                  {d.people.filter((name) => d.personReadings?.has(normalize(name))).map((name) => (
+                    <span key={name} className="chip person small">
+                      <NameWithReading name={name} reading={d.personReadings?.get(normalize(name))} />
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <div className="field">
+                <label>
+                  {t('タグ')}
+                  <input defaultValue={d.topics.join('、')} onChange={(e) => edit(d.key, { topics: splitNames(e.target.value).map((name) => name.replace(/^#/, '').trim()).filter(Boolean) })} placeholder={t('読点またはカンマ区切り')} />
+                </label>
+                <div className="chips">
+                  {d.topics.filter((name) => d.topicReadings?.has(normalize(name))).map((name) => (
+                    <span key={name} className="chip topic small">
+                      <NameWithReading name={'#' + name} reading={d.topicReadings?.get(normalize(name))} />
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <label className="field">
+                {t('最初に話した日')}
+                <input type="date" value={d.talkedOn} onChange={(e) => e.target.value && edit(d.key, { talkedOn: e.target.value })} />
+              </label>
+            </section>
+          ))}
+        </div>
+      )}
+      {source !== 'reply' && <>
+        <div className="section-title">{t('取り込む話題（チェックを外すと除外・タイトルは任意）')}</div>
+        <ul className="import-list">
+          {drafts.slice(0, limit).map((d) => (
+            <li key={d.key} className={`import-item ${d.include ? '' : 'off'}`}>
+              <label className="import-check">
+                <input type="checkbox" checked={d.include} onChange={(e) => edit(d.key, { include: e.target.checked })} />
+              </label>
+              <div className="import-body">
+                <input
+                  className="import-title"
+                  value={d.title}
+                  placeholder={d.text.split('\n')[0].slice(0, 40)}
+                  onChange={(e) => edit(d.key, { title: e.target.value })}
+                />
+                <p className="import-text">{d.text}</p>
+                <div className="chips">
+                  <input
+                    className="import-date"
+                    type="date"
+                    value={d.talkedOn}
+                    onChange={(e) => e.target.value && edit(d.key, { talkedOn: e.target.value })}
+                  />
+                  {d.people.map((name) => (
+                    <span key={name} className="chip person small">
+                      <NameWithReading name={name} reading={d.personReadings?.get(normalize(name))} />
+                    </span>
+                  ))}
+                  {d.topics.map((name) => (
+                    <span key={name} className="chip topic small">
+                      <NameWithReading name={'#' + name} reading={d.topicReadings?.get(normalize(name))} />
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </>}
       {limit < drafts.length && <LoadMore onVisible={more} rest={drafts.length - limit} />}
 
+      {source === 'reply' && destination}
+
       <div className="import-footer">
-        <label className="toggle">
-          <input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} />
-          <span>{t('取り込む前にバックアップを保存')}</span>
-        </label>
-        {msg && <p className="ai-msg">{msg}</p>}
+        <details className="howto">
+          <summary>{backup ? t('バックアップ設定（オン）') : t('バックアップ設定')}</summary>
+          <label className="toggle">
+            <input type="checkbox" checked={backup} onChange={(e) => setBackup(e.target.checked)} />
+            <span>{t('取り込む前にバックアップを保存')}</span>
+          </label>
+        </details>
+        {msg && <p className="ai-msg" role="status">{msg}</p>}
         <button className="btn primary block" disabled={busy || !chosen.length} onClick={run}>
           {busy ? t('取り込み中…') : t('{n}件を取り込む', { n: chosen.length })}
         </button>

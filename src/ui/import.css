@@ -28,7 +28,7 @@
 .import-date { font-size: 13px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
 .chips .import-date { flex: none; }
 
-.import-footer { position: sticky; bottom: calc(var(--tabbar-h) + var(--safe-b) + 8px); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.import-footer { display: flex; flex-direction: column; gap: 8px; }
 .import-footer .toggle { font-size: 13.5px; color: var(--muted); }
 .import-footer .toggle input { width: 18px; height: 18px; }
 
@@ -47,3 +47,6 @@
   font-size: 13px;
   color: var(--muted);
 }
+
+.reply-review label.field { color: var(--muted); font-size: 13px; font-weight: 700; }
+.reply-review label.field > :is(input, textarea) { display: block; margin-top: 6px; color: var(--ink); font-weight: 400; }
