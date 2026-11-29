@@ -31,3 +31,19 @@
 .import-footer { position: sticky; bottom: calc(var(--tabbar-h) + var(--safe-b) + 8px); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
 .import-footer .toggle { font-size: 13.5px; color: var(--muted); }
 .import-footer .toggle input { width: 18px; height: 18px; }
+
+
+.reply-prompt { display: grid; gap: 4px; }
+.reply-prompt .howto summary { font-size: 13px; font-weight: 600; padding: 5px 2px; }
+.reply-prompt-text {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  max-height: 11rem;
+  overflow: auto;
+  border-inline-start: 2px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+}
