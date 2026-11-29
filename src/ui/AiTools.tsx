@@ -220,15 +220,17 @@ export function AiSettingsPanel() {
             <span>{t('スクショから文字起こし')}</span>
           </label>
           {s.ocr && (
-            <label className="toggle nested">
-              <input type="checkbox" checked={s.ocrAttach} onChange={(e) => update({ ocrAttach: e.target.checked })} />
-              <span>
-                {t('文字起こしした画像を話題に添付する')}
-                <span className="muted small block-note">
-                  {feat.images ? t('オフにすると、文字だけを話題に入れて画像は残しません') : t('設定の「話題」で画像の添付がオフのため、今は添付されません')}
+            <div className="sub-toggles">
+              <label className="toggle">
+                <input type="checkbox" checked={s.ocrAttach} onChange={(e) => update({ ocrAttach: e.target.checked })} />
+                <span>
+                  {t('文字起こしした画像を話題に添付する')}
+                  <span className="muted small block-note">
+                    {feat.images ? t('オフにすると、文字だけを話題に入れて画像は残しません') : t('設定の「話題」で画像の添付がオフのため、今は添付されません')}
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+            </div>
           )}
           <label className="toggle">
             <input type="checkbox" checked={s.suggest} onChange={(e) => update({ suggest: e.target.checked })} />
@@ -238,17 +240,17 @@ export function AiSettingsPanel() {
             <input type="checkbox" checked={s.organize} onChange={(e) => update({ organize: e.target.checked })} />
             <span>{t('フォルダの自動整理')}</span>
           </label>
+          {s.organize && (
+            <div className="sub-toggles">
+              <button className="btn" onClick={() => go('/organize/entry')}>{t('📁 話題を整理')}</button>
+              <button className="btn" onClick={() => go('/organize/person')}>{t('📁 人を整理')}</button>
+              <button className="btn" onClick={() => go('/organize/topic')}>{t('📁 タグを整理')}</button>
+            </div>
+          )}
           <label className="toggle">
             <input type="checkbox" checked={s.profile} onChange={(e) => update({ profile: e.target.checked })} />
             <span>{t('プロフィールの自動入力')}</span>
           </label>
-          {s.organize && (
-            <div className="ai-bar">
-              <button className="btn small" onClick={() => go('/organize/entry')}>{t('📁 話題を整理')}</button>
-              <button className="btn small" onClick={() => go('/organize/person')}>{t('📁 人を整理')}</button>
-              <button className="btn small" onClick={() => go('/organize/topic')}>{t('📁 タグを整理')}</button>
-            </div>
-          )}
         </div>
       )}
       {s.enabled && isDemo(s) && (

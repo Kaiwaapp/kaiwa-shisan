@@ -112,6 +112,14 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
     } else setStep('preview');
   };
 
+  const chooseReplyFlow = (mode: 'consult' | 'save') => {
+    const researching = mode === 'consult';
+    setConsult(researching);
+    setIncludeSavedTopics(researching);
+    setFollowUp(researching);
+    setSaveReply(true);
+  };
+
   const onBack = () => {
     if (directReply && step !== 'preview') back('/');
     else if (step === 'input') setStep('source');
@@ -129,7 +137,9 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
-  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('チャットAIと考えた返信案') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
+  const activeReplyFlow = saveReply && consult && includeSavedTopics && followUp ? 'consult'
+    : saveReply && !consult && !includeSavedTopics && !followUp ? 'save' : null;
+  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('AI返信サポート') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
 
   return (
     <div className="screen import">
@@ -146,22 +156,45 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       )}
       {step === 'input' && source === 'reply' && (
         <div className="form">
-          <div className="reply-flow">
-            <p>{t('返信の相談、話題の検索、保存など、チャットAIに頼みたい工程を選べます。')}</p>
-            <button type="button" className="link small-link" onClick={() => go('/settings/examples')}>{t('活用例を見る')}</button>
+          <div className="reply-presets" role="group" aria-label={t('AIに頼むこと')}>
+            <button type="button" className="btn" aria-pressed={activeReplyFlow === 'consult'} onClick={() => chooseReplyFlow('consult')}>
+              {t('残した話から返信を考える')}
+            </button>
+            <button type="button" className="btn" aria-pressed={activeReplyFlow === 'save'} onClick={() => chooseReplyFlow('save')}>
+              {t('決まった返信を残す')}
+            </button>
           </div>
-          <section className="reply-prompt-settings">
+          <section className="panel reply-prompt-settings">
+            <p className="muted small">{t('依頼文をコピーして、使っているチャットAIに貼り付けます。')}</p>
             <div className="reply-prompt-header">
-              <button className="link reply-prompt-toggle" type="button" aria-expanded={promptSettings === 'open'}
-                aria-controls={promptId + '-settings'} onClick={() => setPromptSettings(promptSettings === 'open' ? 'closed' : 'open')}>
-                <span aria-hidden="true">▸</span>
-                {t('依頼用プロンプト作成')}
-              </button>
-              <button className="btn small copy-line" type="button" disabled={!replyPrompt} onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
+              <button className="btn primary small copy-line" type="button" disabled={!replyPrompt} onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
                 <span aria-hidden="true">⧉</span>
                 {t('依頼文をコピー')}
               </button>
+              <button className="link small-link reply-prompt-preview" type="button" disabled={!replyPrompt}
+                aria-expanded={promptOpen} aria-controls={promptId} onClick={() => setPromptOpen(!promptOpen)}>
+                {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
+              </button>
             </div>
+            {includeSavedTopics && !searchTopics.length && <p className="muted small">{t('検索できる保存済みの話題はまだありません。')}</p>}
+            {savedTopics && (historyMethod === 'file' ? (
+              <>
+                <p className="muted small">{t('本文・メモ・相手などを含むファイルを、コピーした依頼文と一緒にチャットAIに送ります。')}</p>
+                <button className="btn small reply-history-download" type="button"
+                  onClick={() => downloadFile(new File([savedTopics], SAVED_TOPICS_FILENAME, { type: 'application/json' }))}>
+                  {t('話題をファイルに書き出す')}
+                </button>
+              </>
+            ) : (
+              <p className="muted small">{t('本文・メモ・相手などが依頼文に含まれます。送る内容は「依頼文を見る」から確認できます。')}</p>
+            ))}
+            <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen || !replyPrompt} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
+            <button className="link reply-prompt-toggle" type="button" aria-expanded={promptSettings === 'open'}
+              aria-controls={promptId + '-settings'} onClick={() => setPromptSettings(promptSettings === 'open' ? 'closed' : 'open')}>
+              <span aria-hidden="true">▸</span>
+              {t('依頼用プロンプト作成')}
+            </button>
+            {!replyPrompt && <p className="muted small">{t('依頼する工程を1つ以上選んでください。')}</p>}
             <div id={promptId + '-settings'} className="reply-prompt-options" hidden={promptSettings !== 'open'}>
               <label className="toggle">
                 <input type="checkbox" checked={consult} onChange={(e) => setConsult(e.target.checked)} />
@@ -169,37 +202,25 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
               </label>
               <label className="toggle">
                 <input type="checkbox" checked={includeSavedTopics} onChange={(e) => setIncludeSavedTopics(e.target.checked)} />
-                <span>{t('2. 保存済みの話題を探す（{n}件）', { n: entries.length })}</span>
+                <span id={promptId + '-search'}>{t('2. 保存済みの話題を探す（{n}件）', { n: entries.length })}</span>
               </label>
-              {includeSavedTopics && !entries.length && <p className="muted small">{t('検索できる保存済みの話題はまだありません。')}</p>}
               {includeSavedTopics && entries.length > 0 && (
-                <>
+                <div className="sub-toggles" role="group" aria-labelledby={promptId + '-search'}>
                   <label className="toggle">
                     <input type="checkbox" checked={onlyMyTopics} onChange={(e) => setOnlyMyTopics(e.target.checked)} />
                     <span>{t('自分が話した話題だけを探す')}</span>
                   </label>
                   <p className="muted small">{t('渡す話題：{n}件', { n: searchTopics.length })}</p>
                   {onlyMyTopics && !searchTopics.length && <p className="muted small">{t('「話した人」が「自分」の話題はまだありません。')}</p>}
-                </>
-              )}
-              {savedTopics && (
-                <div className="field">
-                  <label htmlFor={promptId + '-history'}>{t('話題の渡し方')}</label>
-                  <select id={promptId + '-history'} className="select" value={historyMethod}
-                    onChange={(e) => setHistoryMethod(e.target.value === 'file' ? 'file' : 'prompt')}>
-                    <option value="prompt">{t('依頼文に含める')}</option>
-                    <option value="file">{t('ファイルを添付する')}</option>
-                  </select>
-                  {historyMethod === 'file' ? (
-                    <>
-                      <button className="btn small" type="button"
-                        onClick={() => downloadFile(new File([savedTopics], SAVED_TOPICS_FILENAME, { type: 'application/json' }))}>
-                        {t('話題をファイルに書き出す')}
-                      </button>
-                      <p className="muted small">{t('本文・メモ・相手などを含むファイルを、コピーした依頼文と一緒にチャットAIに送ります。')}</p>
-                    </>
-                  ) : (
-                    <p className="muted small">{t('本文・メモ・相手などが依頼文に含まれます。送る内容は「依頼文を見る」から確認できます。')}</p>
+                  {savedTopics && (
+                    <div className="field">
+                      <label htmlFor={promptId + '-history'}>{t('話題の渡し方')}</label>
+                      <select id={promptId + '-history'} className="select" value={historyMethod}
+                        onChange={(e) => setHistoryMethod(e.target.value === 'file' ? 'file' : 'prompt')}>
+                        <option value="prompt">{t('依頼文に含める')}</option>
+                        <option value="file">{t('ファイルを添付する')}</option>
+                      </select>
+                    </div>
                   )}
                 </div>
               )}
@@ -211,39 +232,33 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
                 <input type="checkbox" checked={saveReply} onChange={(e) => setSaveReply(e.target.checked)} />
                 <span>{t('4. 採用した返信の保存用リンクを作る')}</span>
               </label>
-              {saveReply && <>
-                <h3 className="reply-save-options-title">{t('保存時の設定')}</h3>
-                <label className="toggle">
-                  <input type="checkbox" checked={copyLink} onChange={(e) => setCopyLink(e.target.checked)} />
-                  <span>{t('コピー用のリンクも出してもらう')}</span>
-                </label>
-                {topics.length > 0 && (
+              {saveReply && (
+                <div className="sub-toggles" role="group" aria-labelledby={promptId + '-save-options'}>
+                  <h3 className="reply-save-options-title" id={promptId + '-save-options'}>{t('保存時の設定')}</h3>
                   <label className="toggle">
-                    <input type="checkbox" checked={includeKnownTags} onChange={(e) => setIncludeKnownTags(e.target.checked)} />
-                    <span>{t('既存のタグ名を依頼文に含める')}</span>
+                    <input type="checkbox" checked={copyLink} onChange={(e) => setCopyLink(e.target.checked)} />
+                    <span>{t('コピー用のリンクも出してもらう')}</span>
                   </label>
-                )}
-                <label className="toggle">
-                  <input type="checkbox" checked={includeReadings} onChange={(e) => setIncludeReadings(e.target.checked)} />
-                  <span>{t('相手とタグの読み仮名も依頼する')}</span>
-                </label>
-                <label className="toggle">
-                  <input type="checkbox" checked={includeSituation} onChange={(e) => setIncludeSituation(e.target.checked)} />
-                  <span>{t('シチュエーションをメモに入れる')}</span>
-                </label>
-                <label className="toggle">
-                  <input type="checkbox" checked={allowNewTags} onChange={(e) => setAllowNewTags(e.target.checked)} />
-                  <span>{t('新規タグの登録を許可する')}</span>
-                </label>
-              </>}
-              {!replyPrompt && <p className="muted small">{t('依頼する工程を1つ以上選んでください。')}</p>}
-              <div className="reply-prompt">
-                <button className="link small-link reply-prompt-preview" type="button" disabled={!replyPrompt} aria-expanded={promptOpen} aria-controls={promptId}
-                  onClick={() => setPromptOpen(!promptOpen)}>
-                  {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
-                </button>
-                <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen || !replyPrompt} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
-              </div>
+                  {topics.length > 0 && (
+                    <label className="toggle">
+                      <input type="checkbox" checked={includeKnownTags} onChange={(e) => setIncludeKnownTags(e.target.checked)} />
+                      <span>{t('既存のタグ名を依頼文に含める')}</span>
+                    </label>
+                  )}
+                  <label className="toggle">
+                    <input type="checkbox" checked={includeReadings} onChange={(e) => setIncludeReadings(e.target.checked)} />
+                    <span>{t('相手とタグの読み仮名も依頼する')}</span>
+                  </label>
+                  <label className="toggle">
+                    <input type="checkbox" checked={includeSituation} onChange={(e) => setIncludeSituation(e.target.checked)} />
+                    <span>{t('シチュエーションをメモに入れる')}</span>
+                  </label>
+                  <label className="toggle">
+                    <input type="checkbox" checked={allowNewTags} onChange={(e) => setAllowNewTags(e.target.checked)} />
+                    <span>{t('新規タグの登録を許可する')}</span>
+                  </label>
+                </div>
+              )}
             </div>
           </section>
           <label className="field">
@@ -262,6 +277,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
               <li>{t('リンクが開けない場合は、AIが返したJSONを入力欄に貼り付けて「読み込んで確認する」を押す')}</li>
             </ol>
           </details>
+          <button type="button" className="link small-link reply-examples" onClick={() => go('/settings/examples')}>{t('活用例を見る')}</button>
         </div>
       )}
       {step === 'input' && source !== 'reply' && !isAi(source) && (
@@ -299,7 +315,7 @@ function SourceStep({ onPick }: { onPick: (s: Source) => void }) {
   return (
     <div className="form">
       <p className="muted small pad">{t('今まで使っていたアプリの内容を、話題としてまとめて取り込めます。取り込む前に内容を確認・修正できます。')}</p>
-      <button className="btn block" type="button" onClick={() => onPick('reply')}>{t('チャットAIと考えた返信案')}</button>
+      <button className="btn block" type="button" onClick={() => onPick('reply')}>{t('AI返信サポート')}</button>
       <ul className="rows">
         <li className="row-item" onClick={() => onPick('text')}>
           <span className="name"><span className="src-icon">✎</span>{t('メモ・テキスト')}<span className="src-sub">{t('iPhoneのメモ、メモ帳アプリ、.txt')}</span></span>
@@ -557,17 +573,21 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
         <span>{t('新しいフォルダを作る')}</span>
       </label>
       {folderMode === 'new' && (
-        <section className="field"><input value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder={defaultName} /></section>
+        <div className="sub-toggles">
+          <section className="field"><input value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder={defaultName} /></section>
+        </div>
       )}
       <label className="toggle">
         <input type="radio" name="folder" checked={folderMode === 'existing'} onChange={() => setFolderMode('existing')} />
         <span>{t('今あるフォルダに入れる')}</span>
       </label>
       {folderMode === 'existing' && (
-        <select className="select block" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-          <option value="">{t('一番上（フォルダなし）')}</option>
-          {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
+        <div className="sub-toggles">
+          <select className="select block" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
+            <option value="">{t('一番上（フォルダなし）')}</option>
+            {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </div>
       )}
     </section>
   );
@@ -591,10 +611,12 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
               <span>{t('自分が話したことだけ残す')}</span>
             </label>
             {!onlyMine && (
-              <label className="toggle">
-                <input type="checkbox" checked={shortReply} onChange={(e) => setShortReply(e.target.checked)} />
-                <span>{t('AIの返事は先頭{n}文字だけ残す', { n: REPLY_MAX })}</span>
-              </label>
+              <div className="sub-toggles">
+                <label className="toggle">
+                  <input type="checkbox" checked={shortReply} onChange={(e) => setShortReply(e.target.checked)} />
+                  <span>{t('AIの返事は先頭{n}文字だけ残す', { n: REPLY_MAX })}</span>
+                </label>
+              </div>
             )}
             <p className="muted small">{t('会話ごとに1件にし、会話のタイトルをそのまま使います。日付は会話を始めた日です。')}</p>
           </>

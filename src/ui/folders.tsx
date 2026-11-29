@@ -24,7 +24,7 @@ export function TitleIcons({ scope }: { scope: FolderScope }) {
   return (
     <span className="title-icons">
       {fav && <button className="icon-btn fav" aria-label={t('お気に入り')} title={t('お気に入り')} onClick={() => go(favHref(scope))}>★</button>}
-      <button className="icon-btn all" aria-label={t(ALL_LABEL[scope])} title={t(ALL_LABEL[scope])} onClick={() => go(allHref(scope))}>All</button>
+      <button className="icon-btn all" aria-label={t(ALL_LABEL[scope])} title={t(ALL_LABEL[scope])} onClick={() => go(allHref(scope))}>{t('すべて')}</button>
     </span>
   );
 }
