@@ -46,10 +46,15 @@ export async function exportBackup(data: AppData, kind: BackupKind = 'full', ima
   const json = body.images?.length ? JSON.stringify(body) : JSON.stringify(body, null, 2);
   const name = kind === 'incremental' ? `kaiwa-shisan-diff-${stamp()}.json` : `kaiwa-shisan-${stamp()}.json`;
   const file = new File([json], name, { type: 'application/json' });
+  const result = await shareOrDownload(file, t('会話資産のバックアップ'));
+  if (result !== 'cancelled') markBackup(data);
+  return result;
+}
+
+export async function shareOrDownload(file: File, title: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: t('会話資産のバックアップ') });
-      markBackup(data);
+      await navigator.share({ files: [file], title });
       return 'shared';
     } catch (e) {
       if ((e as Error).name === 'AbortError') return 'cancelled';
@@ -57,7 +62,6 @@ export async function exportBackup(data: AppData, kind: BackupKind = 'full', ima
     }
   }
   downloadFile(file);
-  markBackup(data);
   return 'downloaded';
 }
 

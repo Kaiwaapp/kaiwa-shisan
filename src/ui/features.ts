@@ -92,14 +92,14 @@ export const FEATURE_LABELS: Record<keyof Features, { label: string; note: strin
 };
 
 const KEY = 'kaiwa-shisan:features';
-const DEFAULTS: Features = { folders: true, favorites: true, groups: true, recent: true, entryReadingFields: true, title: true, memo: true, copy: true, images: true, import: true, replyShortcut: true, replyDemo: true, calendarHistory: true, pressHint: true, profile: true, relations: true, confirmDiscard: true, stayAfterSave: false, readingPerson: false, readingTopic: false, presetHint: true, schedule: true, scheduleToday: true, todo: true, noAds: false };
+export const DEFAULT_FEATURES: Features = { folders: true, favorites: true, groups: true, recent: true, entryReadingFields: true, title: true, memo: true, copy: true, images: true, import: true, replyShortcut: true, replyDemo: true, calendarHistory: true, pressHint: true, profile: true, relations: true, confirmDiscard: true, stayAfterSave: false, readingPerson: false, readingTopic: false, presetHint: true, schedule: true, scheduleToday: true, todo: true, noAds: false };
 
 const load = (): Features => {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
+    return raw ? { ...DEFAULT_FEATURES, ...JSON.parse(raw) } : { ...DEFAULT_FEATURES };
   } catch {
-    return { ...DEFAULTS };
+    return { ...DEFAULT_FEATURES };
   }
 };
 

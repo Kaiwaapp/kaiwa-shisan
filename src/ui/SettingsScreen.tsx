@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diffSince, readBackup, type BackupKind, type ParsedBackup } from '../core/backup';
-import { back, go, useData, useStore } from './hooks';
+import { back, go, useData, useRoute, useStore } from './hooks';
 import { Header } from './components';
-import { exportBackup, getLastBackup, getManifest } from './backupUi';
+import { exportBackup, getLastBackup, getManifest, shareOrDownload } from './backupUi';
 import { useAiSettings } from './AiTools';
 import { FEATURE_GROUPS, FEATURE_LABELS, setFeature, useFeatures } from './features';
 import { REWARD_CREDITS, RewardAd, useCredits } from './ads';
 import { confirmRemoveSamples, useHasSamples } from './samples';
 import { setThemePref, useThemePref, type ThemePref } from './theme';
+import { applySettings, makeSettingsBackup, readSettingsBackup } from './settingsBackup';
+import { BUILTIN_RELATIONS } from './relations';
+import { PROFILE_KEYS } from '../core/types';
 import { LANGS, langPref, locale, setLangPref, t, type LangPref } from '../i18n';
 
 // 設定トップはiPhoneの設定アプリのようにカテゴリの一覧だけを並べ、中身はカテゴリごとの画面に分ける(縦に長くならないように)。
@@ -49,6 +52,7 @@ export function SettingsScreen() {
           <Row label={t('有料機能（プレミアム）')} to="/settings/premium" />
           {feat.import && <Row label={t('他のアプリから取り込む')} to="/import" />}
           <Row label={t('バックアップ')} sub={last ? new Date(last).toLocaleDateString(locale()) : t('まだありません')} to="/settings/backup" />
+          <Row label={t('設定のバックアップと初期化')} to="/settings/preferences" />
           <Row label={t('データの一括削除')} to="/settings/delete-data" />
         </ul>
 
@@ -137,6 +141,90 @@ export function PremiumSettingsScreen() {
         <p className="muted small">{t('クレジットは今後のAI機能で使う予定です（今はまだ減りません）。')}</p>
         {watching && <RewardAd onClose={() => setWatching(false)} />}
       </section>
+    </SettingsSub>
+  );
+}
+
+export function PreferencesBackupScreen() {
+  const input = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<{ name: string; settings: ReturnType<typeof readSettingsBackup> } | null>(null);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const result = useRoute().query.get('result');
+
+  const exportSettings = async () => {
+    setBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      const file = new File([makeSettingsBackup(localStorage)], 'kaiwa-shisan-settings.json', { type: 'application/json' });
+      if (await shareOrDownload(file, t('設定のバックアップ')) !== 'cancelled') setStatus('設定を書き出しました。');
+    } catch {
+      setError('設定を書き出せませんでした。');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    setPending(null);
+    setError('');
+    setStatus('');
+    setBusy(true);
+    try {
+      setPending({ name: file.name, settings: readSettingsBackup(await file.text()) });
+    } catch {
+      setError('会話資産の設定バックアップを読み込めませんでした。');
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+
+  const apply = (mode: 'imported' | 'reset') => {
+    const settings = mode === 'imported' ? pending?.settings : {};
+    if (!settings) return;
+    const message = mode === 'imported'
+      ? '現在の設定をバックアップの内容に置き換えますか？'
+      : '言語・画面の色・機能などを初期設定に戻しますか？';
+    if (!confirm(t(message))) return;
+    try {
+      applySettings(localStorage, settings, Object.keys(BUILTIN_RELATIONS), PROFILE_KEYS);
+    } catch {
+      setError('設定を保存できませんでした。');
+      return;
+    }
+    history.replaceState(history.state, '', '#/settings/preferences?result=' + mode);
+    location.reload();
+  };
+
+  const notice = status || (result === 'imported' ? '設定を読み込みました。' : result === 'reset' ? '初期設定に戻しました。' : '');
+
+  return (
+    <SettingsSub title={t('設定のバックアップと初期化')}>
+      <section className="panel">
+        <h2>{t('設定のバックアップ')}</h2>
+        <p className="muted small">{t('言語、画面の色、機能のオン・オフ、関係やプロフィールの項目、取り込み時の選択などを保存できます。')}</p>
+        <p className="muted small">{t('会話の記録とAIのAPIキーは、設定ファイルに含まれません。')}</p>
+        <button className="btn block" disabled={busy} onClick={exportSettings}>{t('設定を書き出す')}</button>
+        <input hidden type="file" ref={input} accept=".json,application/json" onChange={(e) => read(e.target.files?.[0])} />
+        <button className="btn block" disabled={busy} onClick={() => input.current?.click()}>{t('設定ファイルを選ぶ')}</button>
+        {pending && (
+          <div>
+            <p className="small">{pending.name}</p>
+            <button className="btn primary block" disabled={busy} onClick={() => apply('imported')}>{t('この設定を読み込む')}</button>
+          </div>
+        )}
+      </section>
+      <section className="panel">
+        <h2>{t('初期設定に戻す')}</h2>
+        <p className="muted small">{t('保存した記録と、この端末のAIのAPIキーはそのままです。')}</p>
+        <button className="btn danger block" disabled={busy} onClick={() => apply('reset')}>{t('初期設定に戻す')}</button>
+      </section>
+      {notice && !error && <p role="status">{t(notice)}</p>}
+      {error && <p role="alert">{t(error)}</p>}
     </SettingsSub>
   );
 }

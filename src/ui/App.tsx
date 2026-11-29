@@ -10,7 +10,7 @@ import { EntryEditor } from './EntryEditor';
 import { NewNameScreen } from './NewName';
 import { PresetTopicsScreen } from './PresetTopics';
 import { GroupScreen } from './groups';
-import { BackupSettingsScreen, DeleteDataScreen, DisplaySettingsScreen, PremiumSettingsScreen, SettingsScreen } from './SettingsScreen';
+import { BackupSettingsScreen, DeleteDataScreen, DisplaySettingsScreen, PreferencesBackupScreen, PremiumSettingsScreen, SettingsScreen } from './SettingsScreen';
 import { FeaturesScreen } from './FeaturesScreen';
 import { ProfileFieldsScreen } from './profile';
 import { RelationsScreen } from './RelationParts';
@@ -185,6 +185,7 @@ function Shell() {
   else if (head === 'settings' && sub === 'features' && third) screen = <FeaturesScreen key={third} group={third === 'ai' ? undefined : third} />;
   else if (head === 'settings' && sub === 'display') screen = <DisplaySettingsScreen />;
   else if (head === 'settings' && sub === 'premium') screen = <PremiumSettingsScreen />;
+  else if (head === 'settings' && sub === 'preferences') screen = <PreferencesBackupScreen />;
   else if (head === 'settings' && sub === 'delete-data') screen = <DeleteDataScreen />;
   else if (head === 'settings' && sub === 'backup') screen = <BackupSettingsScreen />;
   else if (head === 'settings') screen = <SettingsScreen />;
