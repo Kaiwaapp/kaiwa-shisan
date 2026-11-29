@@ -2,7 +2,7 @@ import { threadDescendants } from './conversationThread';
 import type { ImportDraft } from './importers';
 import type { Repository } from './repository';
 import { applyIncremental, mergeData, type ParsedBackup } from './backup';
-import { entryHasPerson, newId, type AppData, type Entry, type EntryImage, type Folder, type FolderScope, type Group, type ID, type Person, type ScheduleEvent, type Todo, type Topic, mergeProfiles } from './types';
+import { entryHasPerson, newId, type AppData, type Entry, type EntryImage, type EntrySpeaker, type Folder, type FolderScope, type Group, type ID, type Person, type ScheduleEvent, type Todo, type Topic, mergeProfiles } from './types';
 import { normalize, reorderValues } from './search';
 import { buildSamples } from './samples';
 
@@ -28,6 +28,7 @@ export interface EntryInput {
   aiNewTopics?: string[];
   talkedOn: string;
   folderId?: ID | null;
+  speaker?: EntrySpeaker | null;
   previousEntryId?: ID | null;
   previousReply?: string;
   /** お気に入り。未指定なら今の状態のまま */
@@ -140,6 +141,9 @@ export class Store {
   async saveEntry(input: EntryInput, id?: ID): Promise<Entry> {
     const now = Date.now();
     const prev = id ? this.data.entries.find((e) => e.id === id) : undefined;
+    const selectedSpeaker = input.speaker === undefined ? prev?.speaker : input.speaker;
+    const speaker = selectedSpeaker?.kind === 'person' && !this.data.people.some(({ id }) => id === selectedSpeaker.id)
+      ? undefined : selectedSpeaker;
     const previousEntryId = input.previousEntryId === undefined ? prev?.previousEntryId : input.previousEntryId;
     const previousReply = (input.previousReply ?? prev?.previousReply ?? '').trim();
     if (previousEntryId && previousEntryId !== prev?.previousEntryId && (
@@ -167,6 +171,7 @@ export class Store {
     }
     const entry: Entry = {
       id: prev?.id ?? newId(),
+      ...(speaker ? { speaker } : {}),
       ...(previousEntryId ? { previousEntryId } : {}),
       ...(previousReply ? { previousReply } : {}),
       ...(input.title?.trim() ? { title: input.title.trim() } : {}),
@@ -383,8 +388,14 @@ export class Store {
   async deletePerson(id: ID) {
     const now = Date.now();
     const touched = this.data.entries
-      .filter((e) => e.personIds.includes(id) || e.excludedPersonIds?.includes(id))
-      .map((e) => ({ ...e, personIds: e.personIds.filter((x) => x !== id), excludedPersonIds: e.excludedPersonIds?.filter((x) => x !== id), updatedAt: now }));
+      .filter((e) => e.personIds.includes(id) || e.excludedPersonIds?.includes(id) || (e.speaker?.kind === 'person' && e.speaker.id === id))
+      .map((e) => ({
+        ...e,
+        personIds: e.personIds.filter((x) => x !== id),
+        excludedPersonIds: e.excludedPersonIds?.filter((x) => x !== id),
+        speaker: e.speaker?.kind === 'person' && e.speaker.id === id ? undefined : e.speaker,
+        updatedAt: now,
+      }));
     for (const e of touched) await this.repo.putEntry(e);
     const { events, todos } = await this.fixEvents((e) => (e.personIds.includes(id) ? { ...e, personIds: e.personIds.filter((x) => x !== id), updatedAt: now } : null));
     await this.repo.deletePerson(id);
@@ -637,11 +648,12 @@ export class Store {
     if (!src || !dst) return;
     const now = Date.now();
     const touched = this.data.entries
-      .filter((e) => e.personIds.includes(sourceId) || e.excludedPersonIds?.includes(sourceId))
+      .filter((e) => e.personIds.includes(sourceId) || e.excludedPersonIds?.includes(sourceId) || (e.speaker?.kind === 'person' && e.speaker.id === sourceId))
       .map((e) => ({
         ...e,
         personIds: [...new Set(e.personIds.map((x) => (x === sourceId ? targetId : x)))],
         excludedPersonIds: e.excludedPersonIds?.filter((x) => x !== sourceId),
+        speaker: e.speaker?.kind === 'person' && e.speaker.id === sourceId ? { kind: 'person' as const, id: targetId } : e.speaker,
         updatedAt: now,
       }));
     for (const e of touched) await this.repo.putEntry(e);
@@ -875,10 +887,13 @@ export class Store {
       return tp.id;
     };
     drafts.forEach((d, i) => {
+      const speaker: EntrySpeaker | undefined = d.speaker === 'self' ? { kind: 'self' }
+        : d.speaker ? { kind: 'person', id: person(d.speaker.name) } : undefined;
       const e: Entry = {
         id: newId(),
         ...(d.title.trim() ? { title: d.title.trim() } : {}),
         text: d.text.trim(),
+        ...(speaker ? { speaker } : {}),
         ...(d.memo?.trim() ? { memo: d.memo.trim() } : {}),
         personIds: [...new Set(d.people.filter((n) => n.trim()).map(person))],
         topics: [...new Set(d.topics.filter((n) => n.trim()).map(topic))].map((topicId) => ({ topicId, source: d.aiTopics ? 'ai' : 'manual' })),
@@ -975,7 +990,7 @@ export class Store {
   async removeSamples() {
     const d = this.data;
     const kept = d.entries.filter((e) => !e.sample);
-    const usedP = new Set(kept.flatMap((e) => e.personIds));
+    const usedP = new Set(kept.flatMap((e) => e.speaker?.kind === 'person' ? [...e.personIds, e.speaker.id] : e.personIds));
     const usedT = new Set(kept.flatMap((e) => e.topics.map((x) => x.topicId)));
     for (const e of d.entries) {
       if (!e.sample) continue;
