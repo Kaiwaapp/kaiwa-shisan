@@ -112,14 +112,6 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
     } else setStep('preview');
   };
 
-  const chooseReplyFlow = (mode: 'consult' | 'save') => {
-    const researching = mode === 'consult';
-    setConsult(researching);
-    setIncludeSavedTopics(researching);
-    setFollowUp(researching);
-    setSaveReply(true);
-  };
-
   const onBack = () => {
     if (directReply && step !== 'preview') back('/');
     else if (step === 'input') setStep('source');
@@ -137,8 +129,6 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
-  const activeReplyFlow = saveReply && consult && includeSavedTopics && followUp ? 'consult'
-    : saveReply && !consult && !includeSavedTopics && !followUp ? 'save' : null;
   const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('AI返信サポート') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
 
   return (
@@ -156,45 +146,22 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       )}
       {step === 'input' && source === 'reply' && (
         <div className="form">
-          <div className="reply-presets" role="group" aria-label={t('AIに頼むこと')}>
-            <button type="button" className="btn" aria-pressed={activeReplyFlow === 'consult'} onClick={() => chooseReplyFlow('consult')}>
-              {t('残した話から返信を考える')}
-            </button>
-            <button type="button" className="btn" aria-pressed={activeReplyFlow === 'save'} onClick={() => chooseReplyFlow('save')}>
-              {t('決まった返信を残す')}
-            </button>
+          <div className="reply-flow">
+            <p>{t('返信の相談、話題の検索、保存など、チャットAIに頼みたい工程を選べます。')}</p>
+            <button type="button" className="link small-link" onClick={() => go('/settings/examples')}>{t('活用例を見る')}</button>
           </div>
-          <section className="panel reply-prompt-settings">
-            <p className="muted small">{t('依頼文をコピーして、使っているチャットAIに貼り付けます。')}</p>
+          <section className="reply-prompt-settings">
             <div className="reply-prompt-header">
-              <button className="btn primary small copy-line" type="button" disabled={!replyPrompt} onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
+              <button className="link reply-prompt-toggle" type="button" aria-expanded={promptSettings === 'open'}
+                aria-controls={promptId + '-settings'} onClick={() => setPromptSettings(promptSettings === 'open' ? 'closed' : 'open')}>
+                <span aria-hidden="true">▸</span>
+                {t('依頼用プロンプト作成')}
+              </button>
+              <button className="btn small copy-line" type="button" disabled={!replyPrompt} onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
                 <span aria-hidden="true">⧉</span>
                 {t('依頼文をコピー')}
               </button>
-              <button className="link small-link reply-prompt-preview" type="button" disabled={!replyPrompt}
-                aria-expanded={promptOpen} aria-controls={promptId} onClick={() => setPromptOpen(!promptOpen)}>
-                {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
-              </button>
             </div>
-            {includeSavedTopics && !searchTopics.length && <p className="muted small">{t('検索できる保存済みの話題はまだありません。')}</p>}
-            {savedTopics && (historyMethod === 'file' ? (
-              <>
-                <p className="muted small">{t('本文・メモ・相手などを含むファイルを、コピーした依頼文と一緒にチャットAIに送ります。')}</p>
-                <button className="btn small reply-history-download" type="button"
-                  onClick={() => downloadFile(new File([savedTopics], SAVED_TOPICS_FILENAME, { type: 'application/json' }))}>
-                  {t('話題をファイルに書き出す')}
-                </button>
-              </>
-            ) : (
-              <p className="muted small">{t('本文・メモ・相手などが依頼文に含まれます。送る内容は「依頼文を見る」から確認できます。')}</p>
-            ))}
-            <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen || !replyPrompt} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
-            <button className="link reply-prompt-toggle" type="button" aria-expanded={promptSettings === 'open'}
-              aria-controls={promptId + '-settings'} onClick={() => setPromptSettings(promptSettings === 'open' ? 'closed' : 'open')}>
-              <span aria-hidden="true">▸</span>
-              {t('依頼用プロンプト作成')}
-            </button>
-            {!replyPrompt && <p className="muted small">{t('依頼する工程を1つ以上選んでください。')}</p>}
             <div id={promptId + '-settings'} className="reply-prompt-options" hidden={promptSettings !== 'open'}>
               <label className="toggle">
                 <input type="checkbox" checked={consult} onChange={(e) => setConsult(e.target.checked)} />
@@ -222,8 +189,20 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
                       </select>
                     </div>
                   )}
+                  {savedTopics && (historyMethod === 'file' ? (
+                    <>
+                      <button className="btn small reply-history-download" type="button"
+                        onClick={() => downloadFile(new File([savedTopics], SAVED_TOPICS_FILENAME, { type: 'application/json' }))}>
+                        {t('話題をファイルに書き出す')}
+                      </button>
+                      <p className="muted small">{t('本文・メモ・相手などを含むファイルを、コピーした依頼文と一緒にチャットAIに送ります。')}</p>
+                    </>
+                  ) : (
+                    <p className="muted small">{t('本文・メモ・相手などが依頼文に含まれます。送る内容は「依頼文を見る」から確認できます。')}</p>
+                  ))}
                 </div>
               )}
+              {includeSavedTopics && !entries.length && <p className="muted small">{t('検索できる保存済みの話題はまだありません。')}</p>}
               <label className="toggle">
                 <input type="checkbox" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
                 <span>{t('3. 候補がなければ追加で相談する')}</span>
@@ -259,6 +238,14 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
                   </label>
                 </div>
               )}
+              {!replyPrompt && <p className="muted small">{t('依頼する工程を1つ以上選んでください。')}</p>}
+              <div className="reply-prompt">
+                <button className="link small-link reply-prompt-preview" type="button" disabled={!replyPrompt} aria-expanded={promptOpen} aria-controls={promptId}
+                  onClick={() => setPromptOpen(!promptOpen)}>
+                  {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
+                </button>
+                <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen || !replyPrompt} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
+              </div>
             </div>
           </section>
           <label className="field">
@@ -277,7 +264,6 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
               <li>{t('リンクが開けない場合は、AIが返したJSONを入力欄に貼り付けて「読み込んで確認する」を押す')}</li>
             </ol>
           </details>
-          <button type="button" className="link small-link reply-examples" onClick={() => go('/settings/examples')}>{t('活用例を見る')}</button>
         </div>
       )}
       {step === 'input' && source !== 'reply' && !isAi(source) && (

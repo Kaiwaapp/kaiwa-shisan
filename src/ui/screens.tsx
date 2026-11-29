@@ -37,6 +37,21 @@ function ReplyImportShortcut() {
   );
 }
 
+function EntryToolbar({ count, sort, onSort, showReply }: {
+  count: string;
+  sort: EntrySort;
+  onSort: (sort: EntrySort) => void;
+  showReply: boolean;
+}) {
+  return (
+    <div className="toolbar entry-toolbar">
+      <span className="count">{count}</span>
+      {showReply && <ReplyImportShortcut />}
+      <SortSelect value={sort} options={ENTRY_SORTS} onChange={onSort} />
+    </div>
+  );
+}
+
 // ---- 話題タブ: iPhoneのメモのように、フォルダと話題が並ぶ(フォルダは入れ子可) ----
 export function FolderScreen({ folderId }: { folderId: ID | null }) {
   const data = useData();
@@ -116,27 +131,17 @@ export function FolderScreen({ folderId }: { folderId: ID | null }) {
         <FolderEdit id={folder.id} onDone={() => setEditing(false)} />
       ) : (
         <>
-          <div className="entry-search-row">
-            <SearchBox value={q} onChange={setQ} placeholder={folder ? t('「{name}」の中を検索', { name: folder.name }) : t('本文・人・タグで検索')} />
-            {!folderId && <ReplyImportShortcut />}
-          </div>
+          <SearchBox value={q} onChange={setQ} placeholder={folder ? t('「{name}」の中を検索', { name: folder.name }) : t('本文・人・タグで検索')} />
           {results ? (
             <>
-              <div className="toolbar">
-                <span className="count">{t('{n}件', { n: results.length })}</span>
-                <SortSelect value={sort} options={ENTRY_SORTS} onChange={setSort} />
-              </div>
+              <EntryToolbar count={t('{n}件', { n: results.length })} sort={sort} onSort={setSort} showReply={!folderId} />
               <EntryList entries={results} data={data} empty={t('見つかりませんでした')} />
             </>
           ) : (
             <>
               {!folderId && !selecting && <SampleHint />}
-              <div className="toolbar">
-                <span className="count">
-                  {children.length > 0 && t('{n}フォルダ・', { n: children.length })}{t('{n}件', { n: memos.length })}
-                </span>
-                <SortSelect value={sort} options={ENTRY_SORTS} onChange={setSort} />
-              </div>
+              <EntryToolbar count={(children.length ? t('{n}フォルダ・', { n: children.length }) : '') + t('{n}件', { n: memos.length })}
+                sort={sort} onSort={setSort} showReply={!folderId} />
               <FolderRows
                 scope="entry" folderId={folderId} children={children} count={deepCount} adding={adding} setAdding={setAdding} reorder={sort === 'manual'}
                 extra={!folderId && trash.length > 0 && !selecting && (
@@ -240,14 +245,8 @@ export function AllEntriesScreen({ fav }: { fav?: boolean }) {
   return (
     <div className="screen">
       <Header title={fav ? t('★ お気に入りの話題') : t('すべての話題')} left={<button className="link" onClick={() => back('/')}>{t('‹ 戻る')}</button>} />
-      <div className="entry-search-row">
-        <SearchBox value={q} onChange={setQ} placeholder={fav ? t('お気に入りの話題を検索') : t('本文・人・タグで検索（読み仮名も可）')} />
-        {!fav && <ReplyImportShortcut />}
-      </div>
-      <div className="toolbar">
-        <span className="count">{t('{n}件', { n: list.length })}</span>
-        <SortSelect value={sort} options={ENTRY_SORTS} onChange={setSort} />
-      </div>
+      <SearchBox value={q} onChange={setQ} placeholder={fav ? t('お気に入りの話題を検索') : t('本文・人・タグで検索（読み仮名も可）')} />
+      <EntryToolbar count={t('{n}件', { n: list.length })} sort={sort} onSort={setSort} showReply={!fav} />
       <EntryList
         entries={list}
         data={data}

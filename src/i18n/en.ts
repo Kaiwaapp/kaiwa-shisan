@@ -39,7 +39,7 @@ const en: Record<string, string> = {
   '最近あったことや伝えたいことを伝えて、同じチャットで返信を一緒に考えます。できた返信案は次の手順で保存できます。': 'Tell the AI what you have been doing or want to say, then draft the reply together in the same chat. You can save it in the next step.',
   'チャットAIに返信を相談する': 'Ask chat AI about your reply',
   '保存済みの話題をチャットAIに渡す': 'Give the chat AI your saved topics',
-  '「AI返信サポート」で「残した話から返信を考える」を選びます。ファイルで話題を渡す場合は、書き出したファイルと依頼文を同じチャットに送ります。': 'Open AI Reply Assistant and choose Build a reply from saved topics. If you use a file, send it with the prompt in the same chat.',
+  '「AI返信サポート」で「依頼用プロンプト作成」を開き、「保存済みの話題を探す」をオンにします。ファイルで渡す場合は、書き出したファイルと依頼文を同じチャットに送ります。': 'Open the prompt settings in AI Reply Assistant and turn on Search saved topics. If you use a file, send it with the prompt in the same chat.',
   '依頼文のコピーと話題ファイルの書き出し画面': 'App screen for copying the prompt and exporting the topics file',
   'チャットAIに送る内容（要約）': 'Message to chat AI (abridged)',
   '添付した記録から、この会話に合う話題を最大3件探してください。候補と理由を示し、返信案はリンクで返してください。': 'Find up to three topics in the attached records that suit this conversation. Explain why they fit and return the reply draft in a link.',
