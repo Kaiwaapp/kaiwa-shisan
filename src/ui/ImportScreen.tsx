@@ -39,6 +39,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
   const { topics } = useData();
   const [includeKnownTags, setIncludeKnownTags] = useState(false);
   const [includeReadings, setIncludeReadings] = useState(false);
+  const [includeSituation, setIncludeSituation] = useState(false);
   const [step, setStep] = useState<Step>(() => {
     if (!directReply) return 'source';
     return linkedReply && parseReplyDrafts(linkedReply).length ? 'preview' : 'input';
@@ -105,15 +106,21 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
             <input type="checkbox" checked={includeReadings} onChange={(e) => setIncludeReadings(e.target.checked)} />
             <span>{t('相手とタグの読み仮名も依頼する')}</span>
           </label>
+          <label className="toggle">
+            <input type="checkbox" checked={includeSituation} onChange={(e) => setIncludeSituation(e.target.checked)} />
+            <span>{t('シチュエーションをメモに入れる')}</span>
+          </label>
           <button className="btn block" type="button" onClick={(e) => {
             const instruction = t('採用する返信案を会話資産に登録します。返信案ごとに1件のオブジェクトを作り、次の形式のJSON配列を作ってください。titleは短い見出し、textは返信文そのもの、peopleはやり取りの相手（自分を除く）、tagsは再利用しやすい話題タグです。不明な相手は推測せず空配列にしてください。元のやり取りは含めないでください。');
             const readings = includeReadings
               ? '\n' + t('peopleとtagsの各項目はnameとreadingを持つオブジェクトにしてください。readingには確実に分かる日本語の読み仮名をひらがなで入れ、不明な読みは空文字にしてください。')
               : '';
-            const format = includeReadings
-              ? '[{"title":"","text":"","people":[{"name":"","reading":""}],"tags":[{"name":"","reading":""}]}]'
-              : '[{"title":"","text":"","people":[],"tags":[]}]';
-            const prompt = instruction + readings + '\n' + format;
+            const situation = includeSituation
+              ? '\n' + t('memoには、どんな場面で使う返信かを1〜2文で要約してください。元の会話は引用せず、状況が不明なら空文字にしてください。textには返信文だけを入れてください。')
+              : '';
+            const names = includeReadings ? [{ name: '', reading: '' }] : [];
+            const format = [{ title: '', text: '', ...(includeSituation ? { memo: '' } : {}), people: names, tags: names }];
+            const prompt = instruction + readings + situation + '\n' + JSON.stringify(format);
             const tags = includeKnownTags ? [...new Set(topics.map(({ name }) => name))] : [];
             const hints = tags.length > 0
               ? '\n\n' + t('既存タグの一覧です。意味が合うものは一覧の表記をそのまま使い、合うものがない場合は新しいタグを提案してください。') + '\n' + JSON.stringify(tags)
@@ -533,6 +540,9 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
                   <label className="field">{t('返信文')}
                     <textarea className="textarea" value={d.text} onChange={(e) => edit(d.key, { text: e.target.value })} />
                   </label>
+                  {d.memo !== undefined && <label className="field">{t('メモ（シチュエーション）')}
+                    <textarea className="textarea" value={d.memo} onChange={(e) => edit(d.key, { memo: e.target.value })} />
+                  </label>}
                   <label className="field">{t('相手（読点またはカンマ区切り）')}
                     <input defaultValue={d.people.join('、')} onChange={(e) => edit(d.key, { people: splitNames(e.target.value) })} />
                   </label>

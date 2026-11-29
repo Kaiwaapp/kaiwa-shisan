@@ -4,6 +4,9 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  'シチュエーションをメモに入れる': 'Include the situation in the memo',
+  'メモ（シチュエーション）': 'Memo (situation)',
+  'memoには、どんな場面で使う返信かを1〜2文で要約してください。元の会話は引用せず、状況が不明なら空文字にしてください。textには返信文だけを入れてください。': 'In memo, summarize in one or two sentences when this reply would be used. Omit quotes from the original conversation, and leave memo empty if the situation is unclear. Keep only the reply itself in text.',
   'リンクから返信案を読み込めませんでした。AIが返したJSONを貼り付けてください。': 'Could not read replies from the link. Paste the JSON returned by the AI.',
   'JSON配列をUTF-8でURLエンコードし、下のURLの{placeholder}に入れて「会話資産で開く」というクリックできるMarkdownリンクを返してください。リンクを正しく作れない場合は、代わりにJSON配列をコードブロックで返してください。': 'URL-encode the JSON array as UTF-8 and replace {placeholder} in the URL below. Return a clickable Markdown link labeled “Open in Kaiwa Shisan”. If you cannot create the link accurately, return the JSON array in a code block instead.',
   'AIが返した「会話資産で開く」を押し、確認画面で返信案を選んで取り込む': 'Open the AI’s “Open in Kaiwa Shisan” link, then review and select the replies to import.',
