@@ -15,6 +15,32 @@ const fresh = async () => {
 };
 
 describe('Store', () => {
+  it('記録・ゴミ箱・添付画像を一括削除し、読み直しても復活しない', async () => {
+    const repo = new IdbRepository('test-' + n++);
+    const store = new Store(repo);
+    await store.init();
+    await store.addSamples();
+    await store.addFolder('仕事');
+    await store.addGroup('職場');
+    await store.saveEvent({ title: '打ち合わせ', date: '2026-11-29', personIds: [] });
+    await store.saveTodo({ text: '議事録を送る', personIds: [] });
+    const entry = store.snapshot.entries[0];
+    await repo.putImage({ id: 'attachment', type: 'image/jpeg', data: new ArrayBuffer(1), width: 1, height: 1, createdAt: 1 });
+    await store.deleteEntry(entry.id);
+    expect(store.trash).toHaveLength(1);
+
+    await store.clearAll();
+
+    const empty = { entries: [], people: [], topics: [], folders: [], groups: [], events: [], todos: [] };
+    expect(store.snapshot).toEqual(empty);
+    expect(store.trash).toEqual([]);
+    const reopened = new Store(repo);
+    await reopened.init();
+    expect(reopened.snapshot).toEqual(empty);
+    expect(reopened.trash).toEqual([]);
+    expect(await repo.imageIds()).toEqual([]);
+  });
+
   it('話した人を相手とは別に保存し、人の統合・削除を反映する', async () => {
     const store = await fresh();
     const a = await store.addPerson('田中');

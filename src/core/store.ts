@@ -1012,6 +1012,11 @@ export class Store {
     this.set({ ...d, entries: kept, people, topics });
   }
 
+  async clearAll() {
+    await this.repo.clearAll();
+    this.set({ entries: [], people: [], topics: [], folders: [], groups: [], events: [], todos: [] });
+  }
+
   // ---- バックアップ ----
   /** 増分バックアップを反映する */
   async importIncremental(file: ParsedBackup) {

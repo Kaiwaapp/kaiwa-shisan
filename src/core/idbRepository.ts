@@ -152,6 +152,13 @@ export class IdbRepository implements Repository {
   async deleteImage(id: string) { await this.run((db) => db.delete('images', id)); }
   imageIds() { return this.run((db) => db.getAllKeys('images')); }
 
+  clearAll() {
+    return this.run(async (db) => {
+      const tx = db.transaction(ALL_STORES, 'readwrite');
+      await Promise.all([...ALL_STORES.map((name) => tx.objectStore(name).clear()), tx.done]);
+    });
+  }
+
   replaceAll(data: AppData) {
     return this.run((db) => this.writeAll(db, data));
   }
