@@ -20,11 +20,12 @@ export const favHref = (scope: FolderScope) => `${SCOPE_BASE[scope]}/fav`;
 
 /** 見出し行の左端に出すアイコン: お気に入り一覧と「すべての話題/人/タグ」へ */
 export function TitleIcons({ scope }: { scope: FolderScope }) {
-  const fav = useFeatures().favorites;
+  const { favorites, folders } = useFeatures();
+  if (!favorites && !folders) return null;
   return (
     <span className="title-icons">
-      {fav && <button className="icon-btn fav" aria-label={t('お気に入り')} title={t('お気に入り')} onClick={() => go(favHref(scope))}>★</button>}
-      <button className="icon-btn all" aria-label={t(ALL_LABEL[scope])} title={t(ALL_LABEL[scope])} onClick={() => go(allHref(scope))}>{t('すべて')}</button>
+      {favorites && <button className="icon-btn fav" aria-label={t('お気に入り')} title={t('お気に入り')} onClick={() => go(favHref(scope))}>★</button>}
+      {folders && <button className="icon-btn all" aria-label={t(ALL_LABEL[scope])} title={t(ALL_LABEL[scope])} onClick={() => go(allHref(scope))}>{t('すべて')}</button>}
     </span>
   );
 }
