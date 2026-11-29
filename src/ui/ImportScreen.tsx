@@ -171,10 +171,19 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       )}
       {step === 'input' && source === 'reply' && (
         <div className="form">
-          <details className="howto reply-prompt-settings" open={promptSettings === 'open'}
-            onToggle={(event) => setPromptSettings(event.currentTarget.open ? 'open' : 'closed')}>
-            <summary>{t('依頼用プロンプト作成')}</summary>
-            <div className="reply-prompt-options">
+          <section className="reply-prompt-settings">
+            <div className="reply-prompt-header">
+              <button className="link reply-prompt-toggle" type="button" aria-expanded={promptSettings === 'open'}
+                aria-controls={promptId + '-settings'} onClick={() => setPromptSettings(promptSettings === 'open' ? 'closed' : 'open')}>
+                <span aria-hidden="true">▸</span>
+                {t('依頼用プロンプト作成')}
+              </button>
+              <button className="btn small copy-line" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
+                <span aria-hidden="true">⧉</span>
+                {t('依頼文をコピー')}
+              </button>
+            </div>
+            <div id={promptId + '-settings'} className="reply-prompt-options" hidden={promptSettings !== 'open'}>
               {topics.length > 0 && (
                 <label className="toggle">
                   <input type="checkbox" checked={includeKnownTags} onChange={(e) => setIncludeKnownTags(e.target.checked)} />
@@ -231,19 +240,14 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
                 </div>
               )}
               <div className="reply-prompt">
-                <div className="reply-prompt-actions">
-                  <button className="link small-link" type="button" aria-expanded={promptOpen} aria-controls={promptId}
-                    onClick={() => setPromptOpen(!promptOpen)}>
-                    {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
-                  </button>
-                  <button className="link small-link copy-line" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
-                    {t('依頼文をコピー')}
-                  </button>
-                </div>
+                <button className="link small-link reply-prompt-preview" type="button" aria-expanded={promptOpen} aria-controls={promptId}
+                  onClick={() => setPromptOpen(!promptOpen)}>
+                  {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
+                </button>
                 <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
               </div>
             </div>
-          </details>
+          </section>
           <label className="field">
             {t('返信案のJSONを貼り付け')}
             <textarea className="textarea" value={raw} onChange={(e) => { setRaw(e.target.value); setErr(''); }} />
@@ -254,7 +258,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
           <details className="howto">
             <summary>{t('返信案を取り込む方法')}</summary>
             <ol className="import-steps">
-              <li>{t('「依頼用プロンプト作成」を開き、「依頼文をコピー」でコピーしてチャットAIに送る')}</li>
+              <li>{t('必要なら「依頼用プロンプト作成」で設定を変え、「依頼文をコピー」でコピーしてチャットAIに送る')}</li>
               <li>{t('AIが返した「会話資産で開く」を押し、確認画面で返信案を選んで取り込む')}</li>
               <li>{t('リンクが開けない場合は、AIが返したJSONを入力欄に貼り付けて「読み込んで確認する」を押す')}</li>
             </ol>
