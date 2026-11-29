@@ -12,6 +12,7 @@ export interface ImportDraft {
   title: string;
   text: string;
   memo?: string;
+  speaker?: 'self' | { name: string };
   talkedOn: string;
   /** 話した相手の名前(保存時に既存の人と照合し、なければ作る) */
   people: string[];
@@ -62,6 +63,7 @@ export function parseReplyDrafts(raw: string): ImportDraft[] {
       text: text.trim(),
       ...(typeof memo === 'string' && memo.trim() ? { memo: memo.trim() } : {}),
       talkedOn: date,
+      speaker: 'self',
       people: persons.names,
       topics: topics.names,
       ...(persons.readings.size ? { personReadings: persons.readings } : {}),
@@ -215,7 +217,9 @@ export function lineToDrafts(chat: LineChat, self: string, opts: { onlyMine: boo
     // 自分の発言だけでも、その日にやり取りした相手を紐づける
     const people = others(chat.messages.filter((m) => m.date === date));
     const text = list.map((m) => `${m.sender === self ? '自分' : m.sender}: ${m.text.trim()}`).join('\n');
-    return { key: `l${i}`, include: true, title: '', text, talkedOn: date, people: people.length ? people : fallback, topics: [] };
+    const sender = list[0].sender;
+    const speaker = list.every((m) => m.sender === sender) ? (sender === self ? 'self' as const : { name: sender }) : undefined;
+    return { key: `l${i}`, include: true, title: '', text, talkedOn: date, people: people.length ? people : fallback, topics: [], ...(speaker ? { speaker } : {}) };
   });
 }
 
@@ -305,6 +309,6 @@ export function aiToDrafts(
     if (!msgs.length) return [];
     const cut = (s: string) => (opts.maxReply > 0 && s.length > opts.maxReply ? s.slice(0, opts.maxReply) + '…' : s);
     const text = msgs.map((m) => (m.mine ? `自分: ${m.text}` : `${opts.aiName}: ${cut(m.text)}`)).join('\n\n');
-    return [{ key: `a${i}`, include: true, title: c.title, text, talkedOn: c.date, people: [], topics: [] }];
+    return [{ key: `a${i}`, include: true, title: c.title, text, talkedOn: c.date, people: [], topics: [], ...(msgs.every((m) => m.mine) ? { speaker: 'self' as const } : {}) }];
   });
 }

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { conversationThread, threadDescendants } from '../core/conversationThread';
 import { normalize } from '../core/search';
-import { entryLabel, type Entry, type ID } from '../core/types';
+import { entryLabel, type Entry, type ID, type Person } from '../core/types';
 import { t } from '../i18n';
 
-export function EntryThread({ entries, id, previousId, previousReply, onPrevious, onReply, onNavigate }: {
+export function EntryThread({ entries, people, id, previousId, previousReply, onPrevious, onReply, onNavigate }: {
   entries: Entry[];
+  people: Person[];
   id?: ID;
   previousId: ID | null;
   previousReply: string;
@@ -37,6 +38,8 @@ export function EntryThread({ entries, id, previousId, previousReply, onPrevious
             const parent = entry.previousEntryId ? byThreadId.get(entry.previousEntryId) : undefined;
             const reply = entry.id === id ? previousReply : entry.previousReply;
             const label = entry.title?.trim() || entry.text;
+            const speakerId = entry.speaker?.kind === 'person' ? entry.speaker.id : undefined;
+            const speaker = entry.speaker?.kind === 'self' ? t('自分') : people.find(({ id }) => id === speakerId)?.name;
             return (
               <li key={entry.id}>
                 {parent && parent.id !== thread[index - 1]?.id && (
@@ -51,6 +54,7 @@ export function EntryThread({ entries, id, previousId, previousReply, onPrevious
                 <div className="entry-thread-message">
                   <span className="muted small">{index + 1}</span>
                   <div>
+                    {speaker && <p className="muted small">{speaker}</p>}
                     {entry.id === id
                       ? <span aria-current="true">{label}</span>
                       : <button type="button" className="link" onClick={() => onNavigate('/edit/' + encodeURIComponent(entry.id))}>{label}</button>}

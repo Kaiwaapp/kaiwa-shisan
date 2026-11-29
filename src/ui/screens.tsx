@@ -32,7 +32,7 @@ function ReplyImportShortcut() {
   return (
     <button type="button" className="reply-import-shortcut" onClick={() => go('/import/reply')}>
       <Icon name="import" />
-      <span>{t('AI返信を取り込む')}</span>
+      <span>{t('返信案を取り込む')}</span>
     </button>
   );
 }

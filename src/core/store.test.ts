@@ -15,6 +15,22 @@ const fresh = async () => {
 };
 
 describe('Store', () => {
+  it('話した人を相手とは別に保存し、人の統合・削除を反映する', async () => {
+    const store = await fresh();
+    const a = await store.addPerson('田中');
+    const b = await store.addPerson('山田');
+    const input = { text: '休みはゲームをしています。', personIds: [], topicIds: [], talkedOn: '2026-11-29' };
+    const entry = await store.saveEntry({ ...input, speaker: { kind: 'person', id: a.id } });
+    expect((await store.saveEntry(input, entry.id)).speaker).toEqual({ kind: 'person', id: a.id });
+    await store.mergePeople(a.id, b.id);
+    expect(store.snapshot.entries[0].speaker).toEqual({ kind: 'person', id: b.id });
+    await store.deletePerson(b.id);
+    expect(store.snapshot.entries[0].speaker).toBeUndefined();
+    const mine = await store.saveEntry({ ...input, speaker: { kind: 'self' } });
+    expect(parseBackup(JSON.stringify(toBackup(store.snapshot))).entries.find((e) => e.id === mine.id)?.speaker)
+      .toEqual({ kind: 'self' });
+  });
+
   it('会話の続きと相手の返信を保存し、循環を防ぎ、リンクだけを外せる', async () => {
     const store = await fresh();
     const input = { personIds: [], topicIds: [], talkedOn: '2026-11-29' };

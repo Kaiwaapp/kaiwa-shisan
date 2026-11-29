@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { autoFocusRef, focusNoScroll } from './focus';
-import { today, type EntryImage, type ID } from '../core/types';
+import { today, type EntryImage, type EntrySpeaker, type ID } from '../core/types';
 import { back, go, useData, useStore } from './hooks';
 import { ComboPicker, FavButton, FavToggle, Header, sameNameHints } from './components';
 import { copyText, Sheet, toast } from './interact';
@@ -51,6 +51,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const showTitle = feat.title || !!initialReply;
   const showMemo = feat.memo || !!initialReply?.memo;
   const existing = id ? data.entries.find((e) => e.id === id) : undefined;
+  const [speaker, setSpeaker] = useState<EntrySpeaker | null>(existing ? existing.speaker ?? null : { kind: 'self' });
   const initialPreviousEntry = data.entries.find((entry) => entry.id === initialPrevious);
   const [previousId, setPreviousId] = useState<ID | null>(existing?.previousEntryId ?? initialPreviousEntry?.id ?? null);
   const [previousReply, setPreviousReply] = useState(existing?.previousReply ?? '');
@@ -155,10 +156,10 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   });
 
   // 開いた時点の内容。これと違えば「入力した」とみなし、キャンセル時に確認する
-  const [initial] = useState(() => JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply]));
+  const [initial] = useState(() => JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply, speaker]));
   const dirty = !saving && (
     !!initialReply ||
-    JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply]) !== initial || newPeople.length > 0 || newTopics.length > 0 || newFav
+    JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply, speaker]) !== initial || newPeople.length > 0 || newTopics.length > 0 || newFav
   );
   const [asking, setAsking] = useState(false);
   const [dontAsk, setDontAsk] = useState(false);
@@ -219,7 +220,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
     const folderId = existing ? undefined : (initialFolder ?? initialPreviousEntry?.folderId ?? null);
     let entry;
     try {
-      entry = await store.saveEntry({ title, text, previousEntryId: previousId, previousReply, ...(showMemo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
+      entry = await store.saveEntry({ title, text, speaker, previousEntryId: previousId, previousReply, ...(showMemo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
     } catch {
       // 保存に失敗したら入力はそのまま残して、もう一度押せるようにする
       saved.current = false;
@@ -349,6 +350,16 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           </label>
         )}
         <section className="field">
+          <label htmlFor="entrySpeaker">{t('話した人')}</label>
+          <select id="entrySpeaker" className="select" value={speaker?.kind === 'self' ? 'self' : speaker?.id ?? ''}
+            onChange={(e) => setSpeaker(e.target.value === 'self' ? { kind: 'self' }
+              : e.target.value ? { kind: 'person', id: e.target.value } : null)}>
+            <option value="">{t('未設定')}</option>
+            <option value="self">{t('自分')}</option>
+            {data.people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </section>
+        <section className="field">
           <label>{t('話した相手')}</label>
           <ComboPicker
             kind="person"
@@ -382,7 +393,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           <label htmlFor="talkedOn">{t('最初に話した日')}</label>
           <input id="talkedOn" type="date" value={talkedOn} onChange={(e) => setTalkedOn(e.target.value || today())} />
         </section>
-        <EntryThread entries={data.entries} id={id} previousId={previousId} previousReply={previousReply}
+        <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
           onPrevious={setPreviousId} onReply={setPreviousReply} onNavigate={navigateThread} />
         {existing && (
           <button className="btn danger block" onClick={remove}>

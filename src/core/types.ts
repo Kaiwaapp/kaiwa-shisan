@@ -117,9 +117,13 @@ export interface TopicTag {
   source: TagSource;
 }
 
+export type EntrySpeaker = { kind: 'self' } | { kind: 'person'; id: ID };
+
 /** 話題1件 = タイトル(任意) + 自由記述テキスト + 話した相手(複数) + タグ */
 export interface Entry {
   id: ID;
+  /** 本文を話した人。未設定は従来の記録や複数人の会話 */
+  speaker?: EntrySpeaker;
   /** この会話の直前の話題と、そのときの相手の返信(任意) */
   previousEntryId?: ID;
   previousReply?: string;

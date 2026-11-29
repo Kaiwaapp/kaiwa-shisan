@@ -98,6 +98,8 @@ export function EntryCard({ entry, data, hidePersonId, hideTopicId, hideFolder, 
     .filter((id) => id !== hidePersonId)
     .map((id) => data.people.find((p) => p.id === id))
     .filter(Boolean);
+  const speakerId = entry.speaker?.kind === 'person' ? entry.speaker.id : undefined;
+  const speaker = entry.speaker?.kind === 'self' ? t('自分') : data.people.find(({ id }) => id === speakerId)?.name;
   const topics = entry.topics
     .filter((t) => t.topicId !== hideTopicId)
     .map((t) => data.topics.find((x) => x.id === t.topicId))
@@ -128,6 +130,7 @@ export function EntryCard({ entry, data, hidePersonId, hideTopicId, hideFolder, 
       )}
       <div className="card-meta">
         <span className="date">{formatDate(entry.talkedOn)}</span>
+        {speaker && <span className="date">{t('話した人：{name}', { name: speaker })}</span>}
         {feat.images && !!entry.imageIds?.length && <span className="img-count" aria-label={t('画像{n}枚', { n: entry.imageIds.length })}>🖼 {entry.imageIds.length}</span>}
         {folder && <span className="chip folder small">▤ {folderPath(data.folders, folder.id).map((f) => f.name).join(' / ')}</span>}
         {groups.map((g) => (
