@@ -1,7 +1,7 @@
 // 他のアプリから取り込む画面(試作)。App.tsx から遅延読み込みされるので、普段の起動には影響しない。
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  aiToDrafts, guessSelf, guessSplit, lineToDrafts, parseAiExport, parseLine, parseReplyDrafts, textToDrafts,
+  aiToDrafts, guessSelf, guessSplit, keepKnownReplyTags, lineToDrafts, parseAiExport, parseLine, parseReplyDrafts, textToDrafts,
   type AiConversation, type ImportDraft, type LineChat, type TextSplit,
 } from '../core/importers';
 import { isZip, readZipText } from '../core/unzip';
@@ -36,7 +36,7 @@ function useImportToggle(key: string, initial = false) {
   return [value === 'on', (on: boolean) => setValue(on ? 'on' : 'off')] as const;
 }
 
-function makeReplyPrompt(topics: { name: string }[], includeKnownTags: boolean, includeReadings: boolean, includeSituation: boolean) {
+function makeReplyPrompt(topics: { name: string }[], includeKnownTags: boolean, includeReadings: boolean, includeSituation: boolean, allowNewTags: boolean) {
   const instruction = t('採用する返信案を会話資産に登録します。返信案ごとに1件のオブジェクトを作り、次の形式のJSON配列を作ってください。titleは短い見出し、textは返信文そのもの、peopleはやり取りの相手（自分を除く）、tagsは再利用しやすい話題タグです。不明な相手は推測せず空配列にしてください。元のやり取りは含めないでください。');
   const readings = includeReadings
     ? '\n' + t('peopleとtagsの各項目はnameとreadingを持つオブジェクトにしてください。readingには確実に分かる日本語の読み仮名をひらがなで入れ、不明な読みは空文字にしてください。')
@@ -48,9 +48,15 @@ function makeReplyPrompt(topics: { name: string }[], includeKnownTags: boolean, 
   const format = [{ title: '', text: '', ...(includeSituation ? { memo: '' } : {}), people: names, tags: names }];
   const prompt = instruction + readings + situation + '\n' + JSON.stringify(format);
   const tags = includeKnownTags ? [...new Set(topics.map(({ name }) => name))] : [];
-  const hints = tags.length > 0
-    ? '\n\n' + t('既存タグの一覧です。意味が合うものは一覧の表記をそのまま使い、合うものがない場合は新しいタグを提案してください。') + '\n' + JSON.stringify(tags)
-    : '';
+  let hints = '';
+  if (tags.length) {
+    const tagRule = allowNewTags
+      ? t('既存タグの一覧です。意味が合うものは一覧の表記をそのまま使い、合うものがない場合は新しいタグを提案してください。')
+      : t('tagsにはこの一覧にあるタグだけを使ってください。合うものがなければ空配列にしてください。');
+    hints = '\n\n' + tagRule + '\n' + JSON.stringify(tags);
+  } else if (!allowNewTags) {
+    hints = '\n\n' + t('既存タグの一覧がないため、tagsは空配列にしてください。');
+  }
   const base = new URL(import.meta.env.BASE_URL, location.origin);
   const template = base.href + '#/import/reply?data={encoded_json}';
   const link = '\n\n' + t('JSON配列をUTF-8でURLエンコードし、下のURLの{placeholder}に入れて「会話資産で開く」というクリックできるMarkdownリンクを返してください。リンクを正しく作れない場合は、代わりにJSON配列をコードブロックで返してください。', { placeholder: '{encoded_json}' }) + '\n' + template;
@@ -68,6 +74,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
   const [includeKnownTags, setIncludeKnownTags] = useImportToggle('reply:known-tags');
   const [includeReadings, setIncludeReadings] = useImportToggle('reply:readings');
   const [includeSituation, setIncludeSituation] = useImportToggle('reply:situation');
+  const [allowNewTags, setAllowNewTags] = useImportToggle('reply:new-tags', true);
   const [step, setStep] = useState<Step>(() => {
     if (!directReply) return 'source';
     return linkedReply && parseReplyDrafts(linkedReply).length ? 'preview' : 'input';
@@ -96,8 +103,11 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       setErr(t('返信案を読み取れませんでした。AIが返したJSONをコピーしてください。'));
       return;
     }
-    if (editor && replyDrafts.length === 1) onOpenReply(replyDrafts[0]);
-    else setStep('preview');
+    if (editor && replyDrafts.length === 1) {
+      const [draft] = replyDrafts;
+      const knownTags = new Set(topics.map(({ name }) => normalize(name)));
+      onOpenReply(allowNewTags ? draft : keepKnownReplyTags(draft, knownTags));
+    } else setStep('preview');
   };
 
   const onBack = () => {
@@ -108,7 +118,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
   };
 
   const replyPrompt = step === 'input' && source === 'reply'
-    ? makeReplyPrompt(topics, includeKnownTags, includeReadings, includeSituation)
+    ? makeReplyPrompt(topics, includeKnownTags, includeReadings, includeSituation, allowNewTags)
     : '';
   const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('AIの返信案') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
 
@@ -127,32 +137,41 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       )}
       {step === 'input' && source === 'reply' && (
         <div className="form">
-          {topics.length > 0 && (
-            <label className="toggle">
-              <input type="checkbox" checked={includeKnownTags} onChange={(e) => setIncludeKnownTags(e.target.checked)} />
-              <span>{t('既存のタグ名を依頼文に含める')}</span>
-            </label>
-          )}
-          <label className="toggle">
-            <input type="checkbox" checked={includeReadings} onChange={(e) => setIncludeReadings(e.target.checked)} />
-            <span>{t('相手とタグの読み仮名も依頼する')}</span>
-          </label>
-          <label className="toggle">
-            <input type="checkbox" checked={includeSituation} onChange={(e) => setIncludeSituation(e.target.checked)} />
-            <span>{t('シチュエーションをメモに入れる')}</span>
-          </label>
-          <div className="reply-prompt">
-            <div className="reply-prompt-actions">
-              <button className="btn ghost" type="button" aria-expanded={promptOpen} aria-controls={promptId}
-                onClick={() => setPromptOpen(!promptOpen)}>
-                {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
-              </button>
-              <button className="btn" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
-                {t('依頼文をコピー')}
-              </button>
+          <details className="howto reply-prompt-settings">
+            <summary>{t('依頼用プロンプト作成')}</summary>
+            <div className="reply-prompt-options">
+              {topics.length > 0 && (
+                <label className="toggle">
+                  <input type="checkbox" checked={includeKnownTags} onChange={(e) => setIncludeKnownTags(e.target.checked)} />
+                  <span>{t('既存のタグ名を依頼文に含める')}</span>
+                </label>
+              )}
+              <label className="toggle">
+                <input type="checkbox" checked={includeReadings} onChange={(e) => setIncludeReadings(e.target.checked)} />
+                <span>{t('相手とタグの読み仮名も依頼する')}</span>
+              </label>
+              <label className="toggle">
+                <input type="checkbox" checked={includeSituation} onChange={(e) => setIncludeSituation(e.target.checked)} />
+                <span>{t('シチュエーションをメモに入れる')}</span>
+              </label>
+              <label className="toggle">
+                <input type="checkbox" checked={allowNewTags} onChange={(e) => setAllowNewTags(e.target.checked)} />
+                <span>{t('新規タグの登録を許可する')}</span>
+              </label>
+              <div className="reply-prompt">
+                <div className="reply-prompt-actions">
+                  <button className="btn ghost small" type="button" aria-expanded={promptOpen} aria-controls={promptId}
+                    onClick={() => setPromptOpen(!promptOpen)}>
+                    {promptOpen ? t('依頼文を閉じる') : t('依頼文を見る')}
+                  </button>
+                  <button className="btn small" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
+                    {t('依頼文をコピー')}
+                  </button>
+                </div>
+                <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
+              </div>
             </div>
-            <pre id={promptId} className="reply-prompt-text" tabIndex={0} hidden={!promptOpen} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
-          </div>
+          </details>
           <label className="field">
             {t('返信案のJSONを貼り付け')}
             <textarea className="textarea" value={raw} onChange={(e) => { setRaw(e.target.value); setErr(''); }} />
@@ -163,7 +182,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
           <details className="howto">
             <summary>{t('AIの返信案を取り込む方法')}</summary>
             <ol className="import-steps">
-              <li>{t('「依頼文をコピー」を押し、返信案を作ったChatGPTのチャットに送る')}</li>
+              <li>{t('「依頼用プロンプト作成」を開き、「依頼文をコピー」でコピーしてチャットAIに送る')}</li>
               <li>{t('AIが返した「会話資産で開く」を押し、確認画面で返信案を選んで取り込む')}</li>
               <li>{t('リンクが開けない場合は、AIが返したJSONを入力欄に貼り付けて「読み込んで確認する」を押す')}</li>
             </ol>
@@ -190,6 +209,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
         <PreviewStep
           source={source}
           raw={raw}
+          allowNewTags={allowNewTags}
           convs={convs ?? []}
           fileName={fileName}
           onDone={(r, folderId, n) => { setResult({ r, folderId, n }); setStep('done'); }}
@@ -353,8 +373,8 @@ function NameWithReading({ name, reading }: { name: string; reading?: string }) 
   return reading ? <ruby>{name}<rt>{reading}</rt></ruby> : name;
 }
 
-function PreviewStep({ source, raw, convs, fileName, onDone }: {
-  source: Source; raw: string; convs: AiConversation[]; fileName: string;
+function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
+  source: Source; raw: string; convs: AiConversation[]; fileName: string; allowNewTags: boolean;
   onDone: (r: ImportResult, folderId: string | null, n: number) => void;
 }) {
   const store = useStore();
@@ -372,11 +392,13 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
 
   const [shortReply, setShortReply] = useImportToggle(`${source}:short-reply`, true);
   const ai_ = isAi(source);
+  const restrictTags = source === 'reply' && !allowNewTags;
+  const knownTags = useMemo(() => new Set(data.topics.map(({ name }) => normalize(name))), [data.topics]);
   const base = useMemo(
-    () => (source === 'reply' ? parseReplyDrafts(raw) : ai_
+    () => (source === 'reply' ? parseReplyDrafts(raw).map((draft) => restrictTags ? keepKnownReplyTags(draft, knownTags) : draft) : ai_
       ? aiToDrafts(convs, { onlyMine, aiName: AI_NAME[source as 'chatgpt' | 'claude'], maxReply: shortReply ? REPLY_MAX : 0 })
       : chat ? lineToDrafts(chat, self, { onlyMine }) : textToDrafts(raw, split, [])),
-    [ai_, convs, source, shortReply, chat, self, onlyMine, raw, split],
+    [ai_, convs, source, shortReply, chat, self, onlyMine, raw, split, restrictTags, knownTags],
   );
   // 1件ずつの修正(読み方を変えると作り直す)
   const [edits, setEdits] = useState<Record<string, Partial<ImportDraft>>>({});
@@ -443,7 +465,9 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
       const folder = folderMode === 'new'
         ? { newName: folderName.trim() || defaultName, parentId: null }
         : { id: folderId || null };
-      const r = await store.importDrafts(chosen.map((d) => ({ ...d, aiTopics: d.topics.length > 0 })), folder);
+      const latestTags = new Set(store.snapshot.topics.map(({ name }) => normalize(name)));
+      const accepted = restrictTags ? chosen.map((draft) => keepKnownReplyTags(draft, latestTags)) : chosen;
+      const r = await store.importDrafts(accepted.map((d) => ({ ...d, aiTopics: d.topics.length > 0 })), folder);
       onDone(r, folderMode === 'new' ? r.folderIds[0] : folderId || null, chosen.length);
     } finally {
       setBusy(false);
@@ -550,6 +574,7 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
 
       {source !== 'reply' && destination}
 
+      {restrictTags && <p className="muted small">{t('取り込みでは既存のタグだけを使います。新規タグは除外されます。')}</p>}
       {source === 'reply' && (
         <div className="form reply-review">
           {drafts.slice(0, limit).map((d, index) => (

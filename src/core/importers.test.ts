@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { deflateRawSync } from 'node:zlib';
 import { readZipText, isZip } from './unzip';
-import { aiToDrafts, parseAiExport, parseReplyDrafts, guessSelf, guessSplit, lineToDrafts, parseLine, splitText, textToDrafts } from './importers';
+import { aiToDrafts, keepKnownReplyTags, parseAiExport, parseReplyDrafts, guessSelf, guessSplit, lineToDrafts, parseLine, splitText, textToDrafts } from './importers';
 import { Store } from './store';
 import { IdbRepository } from './idbRepository';
 
@@ -218,5 +218,15 @@ describe('AIの返信案の取り込み', () => {
       memo: '誘いに別の日を提案する場面',
     }));
     expect(store.snapshot.entries.find((entry) => entry.text === 'ありがとう')?.memo).toBeUndefined();
+  });
+
+  it('既存タグだけ許可する場合は未知のタグを除外して取り込む', async () => {
+    const store = new Store(new IdbRepository('reply-import-only-known-tags'));
+    await store.init();
+    const known = await store.addTopic('旅行');
+    const [draft] = parseReplyDrafts('{"text":"楽しみです","tags":["#旅行","新規タグ"]}');
+    await store.importDrafts([keepKnownReplyTags(draft, new Set(['旅行']))], { id: null });
+    expect(store.snapshot.topics.map(({ name }) => name)).toEqual(['旅行']);
+    expect(store.snapshot.entries[0].topics.map(({ topicId }) => topicId)).toEqual([known.id]);
   });
 });
