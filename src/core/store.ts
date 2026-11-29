@@ -141,7 +141,8 @@ export class Store {
   async saveEntry(input: EntryInput, id?: ID): Promise<Entry> {
     const now = Date.now();
     const prev = id ? this.data.entries.find((e) => e.id === id) : undefined;
-    const selectedSpeaker = input.speaker === undefined ? prev?.speaker : input.speaker;
+    const defaultSpeaker: EntrySpeaker | undefined = id ? prev?.speaker : { kind: 'self' };
+    const selectedSpeaker = input.speaker === undefined ? defaultSpeaker : input.speaker;
     const speaker = selectedSpeaker?.kind === 'person' && !this.data.people.some(({ id }) => id === selectedSpeaker.id)
       ? undefined : selectedSpeaker;
     const previousEntryId = input.previousEntryId === undefined ? prev?.previousEntryId : input.previousEntryId;

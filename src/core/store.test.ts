@@ -52,7 +52,11 @@ describe('Store', () => {
     expect(store.snapshot.entries[0].speaker).toEqual({ kind: 'person', id: b.id });
     await store.deletePerson(b.id);
     expect(store.snapshot.entries[0].speaker).toBeUndefined();
-    const mine = await store.saveEntry({ ...input, speaker: { kind: 'self' } });
+    const mine = await store.saveEntry(input);
+    expect(mine.speaker).toEqual({ kind: 'self' });
+    const unset = await store.saveEntry({ ...input, speaker: null });
+    expect(unset.speaker).toBeUndefined();
+    expect((await store.saveEntry(input, unset.id)).speaker).toBeUndefined();
     expect(parseBackup(JSON.stringify(toBackup(store.snapshot))).entries.find((e) => e.id === mine.id)?.speaker)
       .toEqual({ kind: 'self' });
   });
