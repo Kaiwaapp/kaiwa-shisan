@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       manifest: {
-        name: '会話資産',
-        short_name: '会話資産',
+        name: '会話のネタ帳',
+        short_name: '会話のネタ帳',
         description: '誰に何を話したかを記録して、過去の話を見返すアプリ',
         lang: 'ja',
         start_url: base,

@@ -84,7 +84,7 @@ export function readBackup(json: string): ParsedBackup {
     throw new Error('JSONとして読み込めませんでした');
   }
   const r = raw as Partial<BackupFile>;
-  if (!r || r.format !== BACKUP_FORMAT) throw new Error('会話資産のバックアップファイルではありません');
+  if (!r || r.format !== BACKUP_FORMAT) throw new Error('会話のネタ帳のバックアップファイルではありません');
   if (!Array.isArray(r.people) || !Array.isArray(r.topics) || !Array.isArray(r.entries))
     throw new Error('ファイルの中身が壊れています');
   const data: BackupData = {

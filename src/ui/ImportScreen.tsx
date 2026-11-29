@@ -258,7 +258,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
             <ol className="import-steps">
               <li>{t('必要なら「依頼用プロンプト作成」で設定を変え、「依頼文をコピー」でコピーしてチャットAIに送る')}</li>
               <li>{t('候補があれば返信に活かし、見つからなければ同じAIチャットで相談を続ける')}</li>
-              <li>{t('使いたい返信が決まったら、AIが返した「会話資産で開く」から内容を確認して保存する')}</li>
+              <li>{t('使いたい返信が決まったら、AIが返した「会話のネタ帳で開く」から内容を確認して保存する')}</li>
               <li>{t('リンクが開けない場合は、AIが返したJSONを入力欄に貼り付けて「読み込んで確認する」を押す')}</li>
             </ol>
           </details>
@@ -322,7 +322,7 @@ function SourceStep({ onPick }: { onPick: (s: Source) => void }) {
           <span className="chev">›</span>
         </li>
       </ul>
-      <p className="muted small pad">{t('バックアップ（会話資産の.json）の読み込みは、設定の「バックアップから読み込む」からできます。')}</p>
+      <p className="muted small pad">{t('バックアップ（会話のネタ帳の.json）の読み込みは、設定の「バックアップから読み込む」からできます。')}</p>
     </div>
   );
 }

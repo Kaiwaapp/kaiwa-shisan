@@ -46,7 +46,7 @@ export async function exportBackup(data: AppData, kind: BackupKind = 'full', ima
   const json = body.images?.length ? JSON.stringify(body) : JSON.stringify(body, null, 2);
   const name = kind === 'incremental' ? `kaiwa-shisan-diff-${stamp()}.json` : `kaiwa-shisan-${stamp()}.json`;
   const file = new File([json], name, { type: 'application/json' });
-  const result = await shareOrDownload(file, t('会話資産のバックアップ'));
+  const result = await shareOrDownload(file, t('会話のネタ帳のバックアップ'));
   if (result !== 'cancelled') markBackup(data);
   return result;
 }

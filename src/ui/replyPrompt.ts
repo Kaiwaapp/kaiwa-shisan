@@ -52,7 +52,7 @@ export function makeReplyPrompt(baseUrl: string, topics: { name: string }[], his
     hints = '\n\n' + t('既存タグの一覧がないため、tagsは空配列にしてください。');
   }
   const template = baseUrl + '#/import/reply?data={encoded_json}';
-  const link = t('JSON配列をUTF-8でURLエンコードし、下のURLの{placeholder}に入れて「会話資産で開く」というクリックできるMarkdownリンクを返してください。リンクには採用した返信だけを含めてください。リンクを正しく作れない場合は、代わりにJSON配列をコードブロックで返してください。', { placeholder: '{encoded_json}' });
+  const link = t('JSON配列をUTF-8でURLエンコードし、下のURLの{placeholder}に入れて「会話のネタ帳で開く」というクリックできるMarkdownリンクを返してください。リンクには採用した返信だけを含めてください。リンクを正しく作れない場合は、代わりにJSON配列をコードブロックで返してください。', { placeholder: '{encoded_json}' });
   const copy = copyLink ? '\n' + t('リンクを作れた場合は、その直後に「リンクをコピー」と書き、同じURLだけをプレーンテキストのコードブロックに入れてください。チャットのコピー機能でURLをコピーできるように、コードブロックの中には説明やMarkdownのリンク表記を入れないでください。') : '';
   sections.push(prompt + hints, link + '\n' + template + copy);
   return sections.join('\n\n');

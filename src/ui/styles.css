@@ -453,7 +453,7 @@ body.dragging { cursor: grabbing; }
     display: flex; flex-direction: column; gap: 4px; border-top: none; border-right: 1px solid var(--line);
     background: var(--surface);
   }
-  .tabbar::before { content: '会話資産'; font-weight: 800; font-size: 18px; padding: 0 12px 18px; color: var(--ink); }
+  .tabbar::before { content: '会話のネタ帳'; font-weight: 800; font-size: 18px; padding: 0 12px 18px; color: var(--ink); }
   .tab { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 12px; border-radius: 10px; }
   .tab:hover { background: var(--bg); }
   .tab.on { background: var(--accent-soft); }

@@ -212,7 +212,7 @@ function ReplyUseCase() {
             <p>{t('候補：駅前で見つけたカフェ')}</p>
             <p>{t('理由：休日にしたことを自然に話せるから。')}</p>
             <p>{t('最近は近所のカフェを開拓してます。駅前のお店のプリンがおいしくて、また行きたいです。')}</p>
-            <span className="guide-example-link">{t('会話資産で開く')} ↗</span>
+            <span className="guide-example-link">{t('会話のネタ帳で開く')} ↗</span>
           </div>
           <details className="howto">
             <summary>{t('使えそうな話題が見つからなかったら')}</summary>
@@ -225,7 +225,7 @@ function ReplyUseCase() {
         </li>
         <li>
           <h3><span className="guide-num" aria-hidden="true">4</span>{t('返信案を話題として保存する')}</h3>
-          <p>{t('AIが返した「会話資産で開く」リンクから、本文・相手・タグを確認して取り込む。')}</p>
+          <p>{t('AIが返した「会話のネタ帳で開く」リンクから、本文・相手・タグを確認して取り込む。')}</p>
           <img className="guide-example-shot" src={`${base}guide/reply-review.webp`} width={600} height={465}
             alt={t('チャットAIと考えた返信案の取り込み確認画面')} loading="lazy" />
         </li>

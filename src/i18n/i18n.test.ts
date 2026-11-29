@@ -13,7 +13,7 @@ const files = [
   'src/core/backup.ts',
 ];
 // 画面に出ない日本語(正規表現・内部用)は除外
-const IGNORE = new Set(['会話資産のバックアップ']);
+const IGNORE = new Set(['会話のネタ帳のバックアップ']);
 
 describe('翻訳', () => {
   it('画面の文言にすべて英訳がある', () => {
