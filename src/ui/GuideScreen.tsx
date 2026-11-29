@@ -196,7 +196,7 @@ function ReplyUseCase() {
         </li>
         <li>
           <h3><span className="guide-num" aria-hidden="true">2</span>{t('保存済みの話題をチャットAIに渡す')}</h3>
-          <p>{t('「AI返信サポート」で「残した話から返信を考える」を選びます。ファイルで話題を渡す場合は、書き出したファイルと依頼文を同じチャットに送ります。')}</p>
+          <p>{t('「AI返信サポート」で「依頼用プロンプト作成」を開き、「保存済みの話題を探す」をオンにします。ファイルで渡す場合は、書き出したファイルと依頼文を同じチャットに送ります。')}</p>
           <img className="guide-example-shot" src={`${base}guide/reply-file.webp`} width={600} height={677}
             alt={t('依頼文のコピーと話題ファイルの書き出し画面')} loading="lazy" />
           <div className="guide-example-message">

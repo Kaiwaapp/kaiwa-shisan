@@ -1,9 +1,5 @@
 /** 取り込み画面の英訳。画面と一緒に遅延読み込みされる */
 const enImport: Record<string, string> = {
-  '依頼文をコピーして、使っているチャットAIに貼り付けます。': 'Copy the prompt and paste it into your chat AI.',
-  'AIに頼むこと': 'What to ask the chat AI',
-  '残した話から返信を考える': 'Build a reply from saved topics',
-  '決まった返信を残す': 'Save a reply I have chosen',
   "返信の相談、話題の検索、保存など、チャットAIに頼みたい工程を選べます。": "Choose which steps to ask the chat AI to handle, such as drafting, searching, or saving.",
   "1. チャットAIに返信を相談する": "1. Ask chat AI to draft a reply",
   "2. 保存済みの話題を探す（{n}件）": "2. Search saved topics ({n})",
