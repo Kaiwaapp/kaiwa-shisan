@@ -9,7 +9,7 @@ import { demoSuggest, isDemo, suggestReady, suggestTags, aiErrorMessage } from '
 import { foldersOf, type ImportResult } from '../core/store';
 import { normalize } from '../core/search';
 import { today } from '../core/types';
-import { back, formatDate, go, useData, useStore } from './hooks';
+import { back, formatDate, go, useData, usePref, useStore } from './hooks';
 import { Header, LoadMore, useIncremental } from './components';
 import { folderChoices, folderHref } from './folders';
 import { copyText } from './interact';
@@ -31,15 +31,41 @@ const splitNames = (text: string) => text.split(/[,、，]/).map((name) => name.
 
 addDict('en', enImport);
 
+function useImportToggle(key: string, initial = false) {
+  const [value, setValue] = usePref<'on' | 'off'>(`import:${key}`, initial ? 'on' : 'off');
+  return [value === 'on', (on: boolean) => setValue(on ? 'on' : 'off')] as const;
+}
+
+function makeReplyPrompt(topics: { name: string }[], includeKnownTags: boolean, includeReadings: boolean, includeSituation: boolean) {
+  const instruction = t('採用する返信案を会話資産に登録します。返信案ごとに1件のオブジェクトを作り、次の形式のJSON配列を作ってください。titleは短い見出し、textは返信文そのもの、peopleはやり取りの相手（自分を除く）、tagsは再利用しやすい話題タグです。不明な相手は推測せず空配列にしてください。元のやり取りは含めないでください。');
+  const readings = includeReadings
+    ? '\n' + t('peopleとtagsの各項目はnameとreadingを持つオブジェクトにしてください。readingには確実に分かる日本語の読み仮名をひらがなで入れ、不明な読みは空文字にしてください。')
+    : '';
+  const situation = includeSituation
+    ? '\n' + t('memoには、どんな場面で使う返信かを1〜2文で要約してください。元の会話は引用せず、状況が不明なら空文字にしてください。textには返信文だけを入れてください。')
+    : '';
+  const names = includeReadings ? [{ name: '', reading: '' }] : [];
+  const format = [{ title: '', text: '', ...(includeSituation ? { memo: '' } : {}), people: names, tags: names }];
+  const prompt = instruction + readings + situation + '\n' + JSON.stringify(format);
+  const tags = includeKnownTags ? [...new Set(topics.map(({ name }) => name))] : [];
+  const hints = tags.length > 0
+    ? '\n\n' + t('既存タグの一覧です。意味が合うものは一覧の表記をそのまま使い、合うものがない場合は新しいタグを提案してください。') + '\n' + JSON.stringify(tags)
+    : '';
+  const base = new URL(import.meta.env.BASE_URL, location.origin);
+  const template = base.href + '#/import/reply?data={encoded_json}';
+  const link = '\n\n' + t('JSON配列をUTF-8でURLエンコードし、下のURLの{placeholder}に入れて「会話資産で開く」というクリックできるMarkdownリンクを返してください。リンクを正しく作れない場合は、代わりにJSON配列をコードブロックで返してください。', { placeholder: '{encoded_json}' }) + '\n' + template;
+  return prompt + hints + link;
+}
+
 export default function ImportScreen({ directReply, linkedReply, onOpenReply }: {
   directReply?: boolean;
   linkedReply?: string | null;
   onOpenReply: (draft: ImportDraft) => void;
 }) {
   const { topics } = useData();
-  const [includeKnownTags, setIncludeKnownTags] = useState(false);
-  const [includeReadings, setIncludeReadings] = useState(false);
-  const [includeSituation, setIncludeSituation] = useState(false);
+  const [includeKnownTags, setIncludeKnownTags] = useImportToggle('reply:known-tags');
+  const [includeReadings, setIncludeReadings] = useImportToggle('reply:readings');
+  const [includeSituation, setIncludeSituation] = useImportToggle('reply:situation');
   const [step, setStep] = useState<Step>(() => {
     if (!directReply) return 'source';
     return linkedReply && parseReplyDrafts(linkedReply).length ? 'preview' : 'input';
@@ -79,6 +105,9 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
     else back('/settings');
   };
 
+  const replyPrompt = step === 'input' && source === 'reply'
+    ? makeReplyPrompt(topics, includeKnownTags, includeReadings, includeSituation)
+    : '';
   const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('AIの返信案') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
 
   return (
@@ -110,26 +139,15 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
             <input type="checkbox" checked={includeSituation} onChange={(e) => setIncludeSituation(e.target.checked)} />
             <span>{t('シチュエーションをメモに入れる')}</span>
           </label>
-          <button className="btn block" type="button" onClick={(e) => {
-            const instruction = t('採用する返信案を会話資産に登録します。返信案ごとに1件のオブジェクトを作り、次の形式のJSON配列を作ってください。titleは短い見出し、textは返信文そのもの、peopleはやり取りの相手（自分を除く）、tagsは再利用しやすい話題タグです。不明な相手は推測せず空配列にしてください。元のやり取りは含めないでください。');
-            const readings = includeReadings
-              ? '\n' + t('peopleとtagsの各項目はnameとreadingを持つオブジェクトにしてください。readingには確実に分かる日本語の読み仮名をひらがなで入れ、不明な読みは空文字にしてください。')
-              : '';
-            const situation = includeSituation
-              ? '\n' + t('memoには、どんな場面で使う返信かを1〜2文で要約してください。元の会話は引用せず、状況が不明なら空文字にしてください。textには返信文だけを入れてください。')
-              : '';
-            const names = includeReadings ? [{ name: '', reading: '' }] : [];
-            const format = [{ title: '', text: '', ...(includeSituation ? { memo: '' } : {}), people: names, tags: names }];
-            const prompt = instruction + readings + situation + '\n' + JSON.stringify(format);
-            const tags = includeKnownTags ? [...new Set(topics.map(({ name }) => name))] : [];
-            const hints = tags.length > 0
-              ? '\n\n' + t('既存タグの一覧です。意味が合うものは一覧の表記をそのまま使い、合うものがない場合は新しいタグを提案してください。') + '\n' + JSON.stringify(tags)
-              : '';
-            const base = new URL(import.meta.env.BASE_URL, location.origin);
-            const template = base.href + '#/import/reply?data={encoded_json}';
-            const link = '\n\n' + t('JSON配列をUTF-8でURLエンコードし、下のURLの{placeholder}に入れて「会話資産で開く」というクリックできるMarkdownリンクを返してください。リンクを正しく作れない場合は、代わりにJSON配列をコードブロックで返してください。', { placeholder: '{encoded_json}' }) + '\n' + template;
-            void copyText(prompt + hints + link, e.currentTarget);
-          }}>{t('チャットAIへの依頼文をコピー')}</button>
+          <div className="reply-prompt">
+            <button className="btn block" type="button" onClick={(e) => copyText(replyPrompt, e.currentTarget)}>
+              {t('チャットAIへの依頼文をコピー')}
+            </button>
+            <details className="howto">
+              <summary>{t('コピーする依頼文を見る')}</summary>
+              <pre className="reply-prompt-text" tabIndex={0} aria-label={t('コピーする依頼文')}>{replyPrompt}</pre>
+            </details>
+          </div>
           <label className="field">
             {t('返信案のJSONを貼り付け')}
             <textarea className="textarea" value={raw} onChange={(e) => { setRaw(e.target.value); setErr(''); }} />
@@ -341,12 +359,13 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
   // 読み方の設定
   const chat: LineChat | null = useMemo(() => (source === 'line' ? parseLine(raw) : null), [source, raw]);
   const [self, setSelf] = useState(() => (chat ? guessSelf(chat) : ''));
-  const [onlyMine, setOnlyMine] = useState(false);
-  const [split, setSplit] = useState<TextSplit>(() => guessSplit(raw));
+  const [onlyMine, setOnlyMine] = useImportToggle(`${source}:only-mine`);
+  const [splitChoice, setSplit] = usePref<TextSplit | 'auto'>('import:text:split', 'auto');
+  const split = splitChoice === 'auto' ? guessSplit(raw) : splitChoice;
   const [peopleText, setPeopleText] = useState('');
   const people = splitNames(peopleText);
 
-  const [shortReply, setShortReply] = useState(true);
+  const [shortReply, setShortReply] = useImportToggle(`${source}:short-reply`, true);
   const ai_ = isAi(source);
   const base = useMemo(
     () => (source === 'reply' ? parseReplyDrafts(raw) : ai_
@@ -372,12 +391,13 @@ function PreviewStep({ source, raw, convs, fileName, onDone }: {
 
   // 取り込み先
   const defaultName = ai_ ? AI_NAME[source as 'chatgpt' | 'claude'] : chat ? `LINE ${chat.title || allPeople[0] || ''}`.trim() : `${t('取り込み')} ${formatDate(today())}`;
-  const [folderMode, setFolderMode] = useState<'new' | 'existing'>(source === 'reply' ? 'existing' : 'new');
+  const [folderMode, setFolderMode] = usePref<'new' | 'existing'>(`import:${source}:folder-mode`, source === 'reply' ? 'existing' : 'new');
   const [folderName, setFolderName] = useState(defaultName);
-  const [folderId, setFolderId] = useState<string>('');
+  const [lastFolderId, setFolderId] = usePref<string>(`import:${source}:folder-id`, '');
   const choices = folderChoices(foldersOf(data.folders, 'entry'));
+  const folderId = choices.some((choice) => choice.id === lastFolderId) ? lastFolderId : '';
 
-  const [backup, setBackup] = useState(source !== 'reply');
+  const [backup, setBackup] = useImportToggle(`${source}:backup`, source !== 'reply');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [aiBusy, setAiBusy] = useState(false);

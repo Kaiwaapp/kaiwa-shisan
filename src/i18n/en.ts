@@ -4,6 +4,8 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  'コピーする依頼文を見る': 'Preview the prompt',
+  'コピーする依頼文': 'Prompt to copy',
   'シチュエーションをメモに入れる': 'Include the situation in the memo',
   'メモ（シチュエーション）': 'Memo (situation)',
   'memoには、どんな場面で使う返信かを1〜2文で要約してください。元の会話は引用せず、状況が不明なら空文字にしてください。textには返信文だけを入れてください。': 'In memo, summarize in one or two sentences when this reply would be used. Omit quotes from the original conversation, and leave memo empty if the situation is unclear. Keep only the reply itself in text.',
