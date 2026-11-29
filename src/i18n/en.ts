@@ -4,6 +4,11 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  '返信案{n}を取り込む': 'Import reply {n}',
+  '本文': 'Text',
+  '読点またはカンマ区切り': 'Separate names with commas',
+  'バックアップ設定': 'Backup settings',
+  'バックアップ設定（オン）': 'Backup settings (on)',
   'コピーする依頼文を見る': 'Preview the prompt',
   'コピーする依頼文': 'Prompt to copy',
   'シチュエーションをメモに入れる': 'Include the situation in the memo',
