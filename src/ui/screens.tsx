@@ -28,13 +28,13 @@ import { EntryCalendar, PersonSchedule, PersonTodos } from './schedule';
 import { SegmentedControl } from './SegmentedControl';
 
 function ReplyImportShortcut() {
-  const { replyShortcut } = useFeatures();
+  const { replyShortcut, consultTab } = useFeatures();
   const { sel } = useInteract();
   if (!replyShortcut || sel.active) return null;
   return (
-    <button type="button" className="reply-import-shortcut" onClick={() => go('/import/reply')}>
+    <button type="button" className="reply-import-shortcut" onClick={() => go(consultTab ? '/ai/chat' : '/import/reply')}>
       <Icon name="reply" />
-      <span>{t('AI返信サポート')}</span>
+      <span>{t('チャットAIに渡す')}</span>
     </button>
   );
 }

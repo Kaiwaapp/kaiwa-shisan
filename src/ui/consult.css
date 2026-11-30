@@ -10,4 +10,7 @@
 .local-topic-results li > .link { width: 100%; min-width: 0; text-align: start; overflow-wrap: anywhere; }
 .local-topic-results li > .link > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.consult-tabs .seg-wide button { padding-inline: 4px; }
+.consult-tabs .seg-wide button { flex: 1 0 auto; min-width: min-content; padding-inline: 3px; font-size: 12px; white-space: nowrap; }
+.consult-tabs .seg-wide { overflow-x: auto; }
+.ai-tool-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ai-tool-title { font-size: 16px; margin: 0 0 10px; }

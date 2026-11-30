@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply } from '../core/ai';
 import { deviceReplyError, makeConsultReplies, promptOnDevice, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
 import { loadReplyStyle } from '../core/replyStyle';
@@ -9,7 +9,7 @@ import { useAiSettings } from './AiTools';
 import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { Header } from './components';
 import { useFeatures } from './features';
-import { go, useData, usePref } from './hooks';
+import { go, pageScroller, useData, usePref } from './hooks';
 import { copyText, toastError } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
 import { SegmentedControl } from './SegmentedControl';
@@ -31,10 +31,16 @@ const PURPOSES: Record<keyof typeof REPLY_PURPOSES, string> = {
   plan: '日程を決める', feelings: '気持ちを伝える', decline: 'やんわり断る', apologize: '謝る', thank: 'お礼を伝える',
 };
 
-export default function ConsultScreen({ consultation, setConsultation, onOpenReply }: {
+export type AiTool = 'reply' | 'search' | 'practice' | 'voice' | 'chat';
+export const aiTools: AiTool[] = ['reply', 'search', 'practice', 'voice', 'chat'];
+
+export default function ConsultScreen({ consultation, setConsultation, onOpenReply, requestedTool, voiceTool, chatTool }: {
   consultation: Consultation;
   setConsultation: Dispatch<SetStateAction<Consultation>>;
   onOpenReply: (draft: ImportDraft) => void;
+  requestedTool?: AiTool;
+  voiceTool: ReactNode;
+  chatTool: ReactNode;
 }) {
   const data = useData();
   const { copy } = useFeatures();
@@ -43,8 +49,18 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [error, setError] = useState('');
   const aiProvider = useAiProvider();
   const { provider, choose, deviceReady, engine, recheck } = aiProvider;
-  const [tab, setTab] = usePref<'reply' | 'search' | 'practice'>('consult:tab', 'reply');
-  const [practiceOpened, setPracticeOpened] = useState(tab === 'practice');
+  const [lastTool, setLastTool] = usePref<AiTool>('consult:tab', 'reply');
+  const tool = requestedTool ?? (aiTools.includes(lastTool) ? lastTool : 'reply');
+  const [opened, setOpened] = useState<AiTool[]>([tool]);
+  useEffect(() => {
+    setOpened((current) => current.includes(tool) ? current : [...current, tool]);
+    if (requestedTool && requestedTool !== lastTool) setLastTool(requestedTool);
+  }, [tool, requestedTool, lastTool]);
+  const changeTool = (next: AiTool) => {
+    if (next === tool) return;
+    location.replace('#/ai/' + next);
+    pageScroller().scrollTo(0, 0);
+  };
   const [download, setDownload] = useState<number>();
   const [guidance, setGuidance] = useState('');
   const [mode, setMode] = usePref<keyof typeof REPLY_MODES>('consult:reply-mode', 'natural');
@@ -114,13 +130,19 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
 
   return (
     <div className="screen">
-      <Header title={t('相談')} />
+      <Header title={t('AI')} />
       <div className="consult-tabs">
-        <SegmentedControl wide label={t('相談の表示')} value={tab}
-          items={[{ value: 'reply', label: t('返信を考える') }, { value: 'search', label: t('話題を探す') }, { value: 'practice', label: t('会話練習') }]}
-          onChange={(value) => { if (value === 'practice') setPracticeOpened(true); setTab(value); }} />
+        <SegmentedControl wide label={t('AIの機能')} value={tool}
+          items={[
+            { value: 'reply', label: t('返信') },
+            { value: 'search', label: t('話題検索') },
+            { value: 'practice', label: t('会話練習') },
+            { value: 'voice', label: t('文字起こし') },
+            { value: 'chat', label: t('チャットAI') },
+          ]}
+          onChange={changeTool} />
       </div>
-      <div hidden={tab === 'practice'}>
+      <div hidden={tool !== 'reply' && tool !== 'search'}>
         <div className="form">
           <label className="field">
             {t('相手のメッセージや相談したいこと')}
@@ -128,23 +150,23 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
               placeholder={t('例：休みの日は、ひとりでどんなことをしますか？')}
               onChange={(event) => changeConversation(event.target.value)}
               onKeyDown={(event) => {
-                if (tab !== 'reply' || !canGenerate || event.repeat || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
+                if (tool !== 'reply' || !canGenerate || event.repeat || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
                 event.preventDefault();
                 void generate(provider === 'device');
               }} />
           </label>
           <div className="consult-actions">
             <button className="link small-link" type="button" disabled={busy} onClick={pasteConversation}>{t('コピーした文章を貼り付け')}</button>
-            {tab === 'reply' && canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
+            {tool === 'reply' && canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
           </div>
-          <div hidden={tab !== 'search'}>
+          <div hidden={tool !== 'search'}>
             <LocalTopicSearch data={data} conversation={conversation} topicId={topicId} pickingDisabled={busy}
               onPick={(id) => {
                 setConsultation((draft) => ({ ...draft, topicId: id }));
-                if (id) setTab('reply');
+                if (id) changeTool('reply');
               }} />
           </div>
-          <div hidden={tab !== 'reply'}>
+          <div hidden={tool !== 'reply'}>
             <section className="panel form consult-panel">
               <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
               <ChoiceField label={t('返信の目的')} value={purpose} onChange={setPurpose} disabled={busy}
@@ -216,16 +238,13 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
               )}
             </section>
           </div>
-          <div className="consult-actions">
-            <button className="link small-link" type="button" onClick={() => go('/import/reply')}>
-              {t('チャットAIへの依頼文・取り込み')}
-            </button>
-          </div>
         </div>
       </div>
-      {practiceOpened && <div hidden={tab !== 'practice'}>
+      {(tool === 'practice' || opened.includes('practice')) && <div hidden={tool !== 'practice'}>
         <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />
       </div>}
+      {(tool === 'voice' || opened.includes('voice')) && <div hidden={tool !== 'voice'}>{voiceTool}</div>}
+      {(tool === 'chat' || opened.includes('chat')) && <div hidden={tool !== 'chat'}>{chatTool}</div>}
     </div>
   );
 }
