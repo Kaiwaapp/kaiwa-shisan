@@ -6,7 +6,7 @@ import type { ImportDraft } from '../core/importers';
 import { entryLabel, newId, today } from '../core/types';
 import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
-import { AiProviderPicker, DeviceAiUnavailable, useAiProvider } from './AiProvider';
+import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { Header } from './components';
 import { useFeatures } from './features';
 import { go, useData, usePref } from './hooks';
@@ -42,7 +42,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const aiProvider = useAiProvider();
-  const { provider, choose, deviceReady, recheck } = aiProvider;
+  const { provider, choose, deviceReady, engine, recheck } = aiProvider;
   const [tab, setTab] = usePref<'reply' | 'search' | 'practice'>('consult:tab', 'reply');
   const [practiceOpened, setPracticeOpened] = useState(tab === 'practice');
   const [download, setDownload] = useState<number>();
@@ -166,7 +166,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
                   onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
               <button className="link small-link" type="button" disabled={busy} onClick={() => go('/settings/reply-style')}>{t('自分の文体')}</button>
               {provider === 'device' && (deviceReady ? <>
-                <p className="muted small">{t('端末内で返信案を作れます。初回はブラウザがAIモデルを準備します。')}</p>
+                <DeviceAiInfo engine={engine} />
                 <div className="consult-actions"><button type="button" className="btn small primary"
                   disabled={busy || !conversation.trim()} onClick={() => generate(true)}>{t('端末内で返信案を作る')}</button></div>
               </> : deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <p className="muted small">{t('読み込み中…')}</p>)}
