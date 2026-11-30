@@ -1,14 +1,30 @@
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { loadReplyStyle, parseReplyStyle, REPLY_STYLE_KEY, STYLE_EXAMPLE_LENGTH, STYLE_EXAMPLES_LIMIT, STYLE_NOTES_LENGTH } from '../core/replyStyle';
+import { searchEntries } from '../core/search';
 import { t } from '../i18n';
-import { Header } from './components';
+import { Header, SearchBox } from './components';
 import { useDiscardGuard } from './discard';
-import { back } from './hooks';
+import { back, useData } from './hooks';
 import { toast, toastError } from './interact';
 
 export function ReplyStyleScreen() {
   const [initial, setInitial] = useState(loadReplyStyle);
   const [style, setStyle] = useState(initial);
+  const data = useData();
+  const [picking, setPicking] = useState(false);
+  const [q, setQ] = useState('');
+  const query = useDeferredValue(q);
+  const entries = useMemo(() => picking ? searchEntries(data, query).filter((entry) => entry.text.trim()) : [], [data, picking, query]);
+  const [limit, setLimit] = useState(6);
+  const hasSpace = style.examples.length < STYLE_EXAMPLES_LIMIT || style.examples.some((text) => !text.trim());
+  const addFromTopic = (example: string) => {
+    setStyle((draft) => {
+      if (!example || draft.examples.some((value) => value.trim() === example)) return draft;
+      const blank = draft.examples.findIndex((value) => !value.trim());
+      if (blank >= 0) return { ...draft, examples: draft.examples.map((value, i) => i === blank ? example : value) };
+      return draft.examples.length < STYLE_EXAMPLES_LIMIT ? { ...draft, examples: [...draft.examples, example] } : draft;
+    });
+  };
   const dirty = JSON.stringify(parseReplyStyle(style)) !== JSON.stringify(initial);
   const save = () => {
     try {
@@ -17,6 +33,7 @@ export function ReplyStyleScreen() {
       localStorage.setItem(REPLY_STYLE_KEY, JSON.stringify(next));
       setInitial(next);
       setStyle(next);
+      setPicking(false);
       toast(t('保存しました'));
       return true;
     } catch {
@@ -45,8 +62,34 @@ export function ReplyStyleScreen() {
               {t('この例文を外す')}
             </button>
           </div>)}
-          {style.examples.length < STYLE_EXAMPLES_LIMIT && <button className="btn small" type="button"
-            onClick={() => setStyle({ ...style, examples: [...style.examples, ''] })}>{t('例文を追加')}</button>}
+          <div className="reply-style-actions">
+            {style.examples.length < STYLE_EXAMPLES_LIMIT && <button className="btn small" type="button"
+              onClick={() => setStyle({ ...style, examples: [...style.examples, ''] })}>{t('例文を追加')}</button>}
+            <button className="btn small" type="button" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+              {picking ? t('話題一覧を閉じる') : t('話題から取り込む')}
+            </button>
+          </div>
+          {picking && <div className="form">
+            <SearchBox value={q} onChange={(text) => { setQ(text); setLimit(6); }} placeholder={t('保存済みの話題を検索')} />
+            <p className="muted small">
+              {hasSpace ? t('本文の先頭{n}文字を例文に追加します。追加後に編集できます。', { n: STYLE_EXAMPLE_LENGTH })
+                : t('例文は{n}件までです。追加するには、今ある例文を外してください。', { n: STYLE_EXAMPLES_LIMIT })}
+            </p>
+            {entries.length ? <ul className="rows reply-style-topics">
+              {entries.slice(0, limit).map((entry) => {
+                const text = entry.text.trim().slice(0, STYLE_EXAMPLE_LENGTH).trim();
+                const added = style.examples.some((example) => example.trim() === text);
+                return <li key={entry.id}>
+                  <div><strong>{entry.title?.trim() || t('本文')}</strong><span className="muted small">{text}</span></div>
+                  <button className="btn small" type="button" disabled={added || !hasSpace}
+                    onClick={() => addFromTopic(text)}>{added ? t('追加済み') : t('例文に追加')}</button>
+                </li>;
+              })}
+            </ul> : <p className="muted small">{t('該当する話題がありません。')}</p>}
+            {limit < entries.length && <button className="link small-link" type="button" onClick={() => setLimit(limit + 6)}>
+              {t('さらに表示（残り{n}件）', { n: entries.length - limit })}
+            </button>}
+          </div>}
         </div>
         <label className="field">
           {t('書き方のこだわり')}

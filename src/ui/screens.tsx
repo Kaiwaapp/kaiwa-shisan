@@ -23,7 +23,7 @@ import { Icon } from './icons';
 import { GroupBar, GroupToggles, groupHref, groupsOf } from './groups';
 import { RelationBadge, RelationBar, RelationPicker } from './RelationParts';
 import { relationName, useRelations } from './relations';
-import { PersonSchedule, PersonTodos } from './schedule';
+import { EntryCalendar, PersonSchedule, PersonTodos } from './schedule';
 import { SegmentedControl } from './SegmentedControl';
 
 function ReplyImportShortcut() {
@@ -72,6 +72,8 @@ export function FolderScreen({ folderId }: { folderId: ID | null }) {
   const flat = !feat.folders && !folderId;
   useAddRequest('folder', () => setAdding(true), !flat);
   const [memosOpen, setMemosOpen] = useFold('entries');
+  const [entryView, setEntryView] = usePref<'list' | 'calendar'>('entries-view', 'list');
+  const showCalendar = !folderId && !selecting && entryView === 'calendar';
 
   useEffect(() => { if (folderId) store.markViewed('folder', folderId); }, [store, folderId]);
   // フォルダも同じ並べ替えで並べる(話した日は中の話題から)
@@ -125,7 +127,7 @@ export function FolderScreen({ folderId }: { folderId: ID | null }) {
         title={folder ? folder.name : t('話題')}
         lead={<TitleIcons scope="entry" />}
         left={folder && <UpButton scope="entry" parent={parent} />}
-        right={<span className="header-actions">{!editing && !adding && !selecting && !flat && <FolderAddButton onClick={() => setAdding(true)} />}{!editing && <SelectButton />}{folder && !selecting && <button className="link" onClick={() => (editing ? confirmLeave(() => setEditing(false)) : setEditing(true))}>{editing ? t('閉じる') : t('編集')}</button>}</span>}
+        right={<span className="header-actions">{!showCalendar && !editing && !adding && !selecting && !flat && <FolderAddButton onClick={() => setAdding(true)} />}{!showCalendar && !editing && <SelectButton />}{folder && !selecting && <button className="link" onClick={() => (editing ? confirmLeave(() => setEditing(false)) : setEditing(true))}>{editing ? t('閉じる') : t('編集')}</button>}</span>}
       />
       <Crumbs scope="entry" path={path} />
       {editing && folder ? (
@@ -133,7 +135,19 @@ export function FolderScreen({ folderId }: { folderId: ID | null }) {
       ) : (
         <>
           <SearchBox value={q} onChange={setQ} placeholder={folder ? t('「{name}」の中を検索', { name: folder.name }) : t('本文・人・タグで検索')} />
-          {results ? (
+          {!folderId && !selecting && (
+            <div className="entry-view-switch">
+              <SegmentedControl label={t('話題の表示形式')} value={entryView}
+                items={[{ value: 'list', label: t('一覧') }, { value: 'calendar', label: t('カレンダー') }]}
+                onChange={setEntryView} />
+            </div>
+          )}
+          {showCalendar ? (
+            <>
+              <EntryToolbar count={t('{n}件', { n: (results ?? data.entries).length })} sort={sort} onSort={setSort} showReply />
+              <EntryCalendar entries={results ?? (flat ? memos : sortEntriesBy(data.entries, sort))} />
+            </>
+          ) : results ? (
             <>
               <EntryToolbar count={t('{n}件', { n: results.length })} sort={sort} onSort={setSort} showReply={!folderId} />
               <EntryList entries={results} data={data} empty={t('見つかりませんでした')} />
@@ -722,20 +736,20 @@ export function TopicScreen({ id }: { id: ID }) {
   const feat = useFeatures();
   const topic = data.topics.find((t) => t.id === id);
   useEffect(() => { store.markViewed('topic', id); }, [store, id]);
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState('');
-  const [reading, setReading] = useState('');
-  const [tfolder, setTfolder] = useState<ID | null>(null);
-  const tdirty = editing && !!topic && (name !== topic.name || reading !== (topic.reading ?? '') || tfolder !== (topic.folderId ?? null));
+  const [tab, setTab] = usePref<'entries' | 'calendar' | 'settings'>('topic-detail-tab', 'entries');
+  const [name, setName] = useState(topic?.name ?? '');
+  const [reading, setReading] = useState(topic?.reading ?? '');
+  const [tfolder, setTfolder] = useState<ID | null>(topic?.folderId ?? null);
+  const tdirty = tab === 'settings' && !!topic && (name !== topic.name || reading !== (topic.reading ?? '') || tfolder !== (topic.folderId ?? null));
   const saveTopic = async () => {
     if (!name.trim()) return false;
     await store.updateTopic(id, { name: name.trim(), reading: reading.trim(), folderId: tfolder });
-    setEditing(false);
+    setName(name.trim());
+    setReading(reading.trim());
   };
   const tguard = useDiscardGuard(tdirty, name.trim() ? saveTopic : undefined);
   const [sort, setSort] = usePref<EntrySort>('detailSort', 'newest');
   const [personFilter, setPersonFilter] = useState<ID | null>(null);
-  const [entriesOpen, setEntriesOpen] = useFold('topic-entries');
 
   const entries = useMemo(() => data.entries.filter((e) => e.topics.some((t) => t.topicId === id)), [data, id]);
   const people = useMemo(() => {
@@ -751,10 +765,23 @@ export function TopicScreen({ id }: { id: ID }) {
       <Header
         title={`#${topic.name}`}
         left={<button className="link" onClick={() => confirmLeave(() => back('/topics'))}>{t('‹ タグ')}</button>}
-        right={<span className="header-actions"><FavToggle kind="topic" id={id} on={!!topic.favorite} className="in-header" /><button className="link" aria-expanded={editing} onClick={() => { if (editing) { tguard.guard(() => setEditing(false)); return; } setName(topic.name); setReading(topic.reading ?? ''); setTfolder(topic.folderId ?? null); setEditing(true); }}>{editing ? t('閉じる') : t('編集')}</button></span>}
+        right={<FavToggle kind="topic" id={id} on={!!topic.favorite} className="in-header" />}
       />
+      <SegmentedControl wide label={t('タグの詳細の表示')} value={tab}
+        items={[{ value: 'entries', label: t('話題') }, { value: 'calendar', label: t('カレンダー') }, { value: 'settings', label: t('設定') }]}
+        onChange={(next) => {
+          if (next === tab) return;
+          tguard.guard(() => {
+            if (next === 'settings') {
+              setName(topic.name);
+              setReading(topic.reading ?? '');
+              setTfolder(topic.folderId ?? null);
+            }
+            setTab(next);
+          });
+        }} />
       {tguard.sheet}
-      {editing && (
+      {tab === 'settings' && (
         <section className="form detail-edit">
           <section className="field">
             <label>{t('タグの名前')}</label>
@@ -770,7 +797,7 @@ export function TopicScreen({ id }: { id: ID }) {
             <label>{t('フォルダ')}</label>
             <FolderSelect scope="topic" value={tfolder} onChange={setTfolder} />
           </section>}
-          <button className="btn primary block" disabled={!name.trim()} onClick={saveTopic}>
+          <button className="btn primary block" disabled={!name.trim() || !tdirty} onClick={saveTopic}>
             {t('保存')}
           </button>
           <MergeBox kind="topic" id={id} name={topic.name} />
@@ -783,8 +810,8 @@ export function TopicScreen({ id }: { id: ID }) {
           </button>
         </section>
       )}
-      <FoldHeader label={t('このタグの話題')} count={entries.length} open={entriesOpen} onToggle={() => setEntriesOpen(!entriesOpen)} />
-      {entriesOpen && <>
+      {tab === 'calendar' && <EntryCalendar entries={entries} hideTopicId={id} />}
+      {tab === 'entries' && <>
         <div className="section-title">{t('話した相手')} <span className="muted">{t('{n}人', { n: people.length })}</span></div>
         {people.length > 0 ? (
           <div className="chips filter">
@@ -801,15 +828,13 @@ export function TopicScreen({ id }: { id: ID }) {
         ) : (
           <p className="muted pad">{t('まだ誰にも話していません')}</p>
         )}
-        {entries.length > 1 && (
-          <div className="toolbar">
-            <span className="count">{t('{n}件', { n: shown.length })}</span>
-            <SortSelect value={sort} options={DETAIL_SORTS} onChange={setSort} />
-          </div>
-        )}
+        <div className="toolbar">
+          <span className="count">{t('{n}件', { n: shown.length })}</span>
+          {entries.length > 1 && <SortSelect value={sort} options={DETAIL_SORTS} onChange={setSort} />}
+        </div>
         <EntryList entries={shown} data={data} hideTopicId={id} empty={t('まだ話題がありません')} />
+        <AddEntryFab to={`/new?topic=${id}`} label={t('＋ {name}の話題を追加', { name: '#' + topic.name })} />
       </>}
-      <AddEntryFab to={`/new?topic=${id}`} label={t('＋ {name}の話題を追加', { name: '#' + topic.name })} />
     </div>
   );
 }

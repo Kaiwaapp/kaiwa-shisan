@@ -192,65 +192,24 @@ function MonthView({ events, todos, hidePersonId, onAdd }: { events: ScheduleEve
     const saved = history.state?.scheduleDay;
     return typeof saved === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved) ? saved : now;
   });
-  const month = sel.slice(0, 7);
   const selectDay = (date: string) => {
     history.replaceState({ ...history.state, scheduleDay: date }, '');
     setSel(date);
   };
   const person = hidePersonId ? data.people.find((p) => p.id === hidePersonId) : undefined;
-  const entriesByDay = useMemo(() => {
-    const days = new Map<string, typeof data.entries>();
-    if (calendarHistory) {
-      for (const entry of data.entries) {
-        if (person && !entryHasPerson(entry, person)) continue;
-        const entries = days.get(entry.talkedOn);
-        if (entries) entries.push(entry);
-        else days.set(entry.talkedOn, [entry]);
-      }
-    }
-    return days;
-  }, [calendarHistory, data.entries, person]);
+  const entriesByDay = useMemo(() => entriesByDate(
+    calendarHistory ? (person ? data.entries.filter((entry) => entryHasPerson(entry, person)) : data.entries) : [],
+  ), [calendarHistory, data.entries, person]);
   const byDay = useMemo(() => {
     const m = new Map<string, DayItem[]>();
     for (const it of dayItems(events, todos)) m.set(it.date, [...(m.get(it.date) ?? []), it]);
     return m;
   }, [events, todos]);
-  const [y, mo] = month.split('-').map(Number);
-  const first = new Date(y, mo - 1, 1);
-  const days = new Date(y, mo, 0).getDate();
-  const p = (n: number) => String(n).padStart(2, '0');
-  const cells: (string | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${p(i + 1)}`)];
-  while (cells.length % 7) cells.push(null);
-  const shift = (n: number) => {
-    const d = new Date(y, mo - 1 + n, 1);
-    selectDay(today(d));
-  };
   const dayEvents = byDay.get(sel) ?? [];
   const dayEntries = entriesByDay.get(sel) ?? [];
   return (
     <>
-      <div className="cal">
-        <div className="cal-head">
-          <button className="icon-btn" onClick={() => shift(-1)} aria-label={t('前の月')}>‹</button>
-          <button className="cal-title" onClick={() => selectDay(now)}>{currentLang() === 'ja' ? `${y}年${mo}月` : `${y}/${mo}`}</button>
-          <button className="icon-btn" onClick={() => shift(1)} aria-label={t('次の月')}>›</button>
-        </div>
-        <div className="cal-grid">
-          {week().map((w, i) => <div key={w} className={`cal-w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}`}>{w}</div>)}
-          {cells.map((d, i) => {
-            if (!d) return <div key={'x' + i} />;
-            const n = byDay.get(d)?.length ?? 0;
-            const notes = entriesByDay.get(d)?.length ?? 0;
-            return (
-              <button key={d} className={`cal-d${d === now ? ' today' : ''}${d === sel ? ' sel' : ''}`} onClick={() => selectDay(d)} aria-pressed={d === sel}
-                aria-label={[dayLabel(d), n ? t('予定・ToDo {n}件', { n }) : '', notes ? t('話題 {n}件', { n: notes }) : ''].filter(Boolean).join(' ')}>
-                <span>{Number(d.slice(8))}</span>
-                <span className="cal-dots" aria-hidden="true">{n > 0 && '•'.repeat(Math.min(n, 3))}{notes > 0 && <span className="cal-topic-mark">▪</span>}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <MonthGrid sel={sel} selectDay={selectDay} entryCounts={entriesByDay} eventCounts={byDay} />
       {calendarHistory && <p className="muted small schedule-note">{t('• 予定・ToDo　▪ 話題')}</p>}
       <div className="section-title schedule-day">
         <span>{dayLabel(sel)}</span>
@@ -266,6 +225,80 @@ function MonthView({ events, todos, hidePersonId, onAdd }: { events: ScheduleEve
         </>
       )}
     </>
+  );
+}
+
+function entriesByDate(entries: AppData['entries']) {
+  const days = new Map<string, AppData['entries']>();
+  for (const entry of entries) {
+    const day = days.get(entry.talkedOn);
+    if (day) day.push(entry);
+    else days.set(entry.talkedOn, [entry]);
+  }
+  return days;
+}
+
+export function EntryCalendar({ entries, hideTopicId }: { entries: AppData['entries']; hideTopicId?: ID }) {
+  const data = useData();
+  const [sel, setSel] = useState(() => {
+    const saved = history.state?.entryCalendarDay;
+    return typeof saved === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved) ? saved : today();
+  });
+  const selectDay = (date: string) => {
+    history.replaceState({ ...history.state, entryCalendarDay: date }, '');
+    setSel(date);
+  };
+  const days = useMemo(() => entriesByDate(entries), [entries]);
+  return (
+    <>
+      <MonthGrid sel={sel} selectDay={selectDay} entryCounts={days} />
+      <h2 className="section-title">{dayLabel(sel)} · {t('この日の話題')}</h2>
+      <EntryList entries={days.get(sel) ?? []} data={data} hideTopicId={hideTopicId} empty={t('この日の話題はありません')} />
+    </>
+  );
+}
+
+function MonthGrid({ sel, selectDay, entryCounts, eventCounts }: {
+  sel: string;
+  selectDay: (date: string) => void;
+  entryCounts: Map<string, AppData['entries']>;
+  eventCounts?: Map<string, DayItem[]>;
+}) {
+  const now = today();
+  const month = sel.slice(0, 7);
+  const [y, mo] = month.split('-').map(Number);
+  const first = new Date(y, mo - 1, 1);
+  const days = new Date(y, mo, 0).getDate();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const cells: (string | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${p(i + 1)}`)];
+  while (cells.length % 7) cells.push(null);
+  const shift = (n: number) => {
+    const d = new Date(y, mo - 1 + n, 1);
+    selectDay(today(d));
+  };
+  return (
+    <div className="cal">
+      <div className="cal-head">
+        <button className="icon-btn" onClick={() => shift(-1)} aria-label={t('前の月')}>‹</button>
+        <button className="cal-title" onClick={() => selectDay(now)}>{currentLang() === 'ja' ? `${y}年${mo}月` : `${y}/${mo}`}</button>
+        <button className="icon-btn" onClick={() => shift(1)} aria-label={t('次の月')}>›</button>
+      </div>
+      <div className="cal-grid">
+        {week().map((w, i) => <div key={w} className={`cal-w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}`}>{w}</div>)}
+        {cells.map((d, i) => {
+          if (!d) return <div key={'x' + i} />;
+          const n = eventCounts?.get(d)?.length ?? 0;
+          const notes = entryCounts.get(d)?.length ?? 0;
+          return (
+            <button key={d} className={`cal-d${d === now ? ' today' : ''}${d === sel ? ' sel' : ''}`} onClick={() => selectDay(d)} aria-pressed={d === sel}
+              aria-label={[dayLabel(d), n ? t('予定・ToDo {n}件', { n }) : '', notes ? t('話題 {n}件', { n: notes }) : ''].filter(Boolean).join(' ')}>
+              <span>{Number(d.slice(8))}</span>
+              <span className="cal-dots" aria-hidden="true">{n > 0 && '•'.repeat(Math.min(n, 3))}{notes > 0 && <span className="cal-topic-mark">▪</span>}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

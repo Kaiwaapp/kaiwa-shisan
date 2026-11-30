@@ -187,6 +187,11 @@ html, body { overscroll-behavior-y: none; }
   background: var(--surface); font-size: 16px; line-height: 1.7; resize: vertical; outline: none; min-height: 140px;
 }
 .reply-style .textarea { display: block; min-height: 0; margin-top: 4px; }
+.reply-style-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reply-style-topics li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+.reply-style-topics li > div { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.reply-style-topics li > div > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.reply-style-topics li > button { flex: none; }
 .picker .chips:not(:empty) { margin-bottom: 8px; }
 .picker-input { display: flex; gap: 8px; }
 
@@ -725,6 +730,7 @@ html.kb-open .ad-banner { display: none; }
 .field.row .time-range input { min-width: 0; width: 8.5em; display: inline-block; }
 
 /* ---- ToDo ---- */
+.entry-view-switch { margin-bottom: 7px; }
 .seg-wide { display: flex; margin: 0 0 12px; }
 .seg-wide button { flex: 1 1 0; min-width: 0; min-height: 44px; }
 .person-detail-tabs .seg-wide button { padding-inline: 4px; }
