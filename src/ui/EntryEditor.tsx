@@ -358,6 +358,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           </button>
         )}
         <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
+          draft={{ title, text, speaker: speaker ?? undefined, talkedOn }}
           onPrevious={(previous) => {
             if (previous !== previousId) setPreviousReply('');
             setPreviousId(previous);

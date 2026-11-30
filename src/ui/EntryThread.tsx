@@ -1,22 +1,27 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { conversationThread, threadDescendants } from '../core/conversationThread';
 import { normalize } from '../core/search';
 import { entryLabel, type Entry, type ID, type Person } from '../core/types';
 import { t } from '../i18n';
+import { Header } from './components';
+import { back, formatDate, go, useData } from './hooks';
 
-export function EntryThread({ entries, people, id, previousId, previousReply, onPrevious, onReply, onNavigate }: {
+type ThreadMessage = Pick<Entry, 'id' | 'title' | 'text' | 'speaker' | 'talkedOn' | 'previousEntryId' | 'previousReply'>;
+type ThreadDraft = Pick<ThreadMessage, 'title' | 'text' | 'speaker' | 'talkedOn'>;
+
+export function EntryThread({ entries, people, id, previousId, previousReply, draft, onPrevious, onReply, onNavigate }: {
   entries: Entry[];
   people: Person[];
   id?: ID;
   previousId: ID | null;
   previousReply: string;
+  draft: ThreadDraft;
   onPrevious: (id: ID | null) => void;
   onReply: (reply: string) => void;
   onNavigate: (to: string) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
   const [editing, setEditing] = useState(Boolean(previousId && !id));
-  const [expanded, setExpanded] = useState<ID | null>(null);
   const [query, setQuery] = useState('');
   const blocked = useMemo(() => id ? threadDescendants(entries, id) : new Set<ID>(), [entries, id]);
   const previous = entries.find((entry) => entry.id === previousId);
@@ -27,7 +32,11 @@ export function EntryThread({ entries, people, id, previousId, previousReply, on
     return conversationThread(entries.map((entry) => entry.id === id
       ? { ...entry, previousEntryId: previousId ?? undefined } : entry), current.id);
   }, [entries, current, id, previous, previousId]);
-  const byThreadId = new Map(thread.map((entry) => [entry.id, entry]));
+  const showThread = thread.length > 1 || !!previous;
+  const draftId = id ?? '';
+  const preview: ThreadMessage[] = id
+    ? thread.map((entry) => entry.id === id ? { ...entry, ...draft, previousReply } : entry)
+    : [...thread, { ...draft, id: draftId, previousEntryId: previousId ?? undefined, previousReply }];
   const matches = useMemo(() => {
     if (!choosing) return [];
     const keyword = normalize(query);
@@ -38,44 +47,9 @@ export function EntryThread({ entries, people, id, previousId, previousReply, on
   return (
     <section className="panel form entry-thread">
       <h2>{t('会話のスレッド')}</h2>
-      {(thread.length > 1 || previous) && (
-        <ol className="entry-thread-list">
-          {thread.map((entry, index) => {
-            const parent = entry.previousEntryId ? byThreadId.get(entry.previousEntryId) : undefined;
-            const reply = entry.id === id ? previousReply : entry.previousReply;
-            const label = entryLabel(entry, 90);
-            const speakerId = entry.speaker?.kind === 'person' ? entry.speaker.id : undefined;
-            const speaker = entry.speaker?.kind === 'self' ? t('自分') : people.find(({ id }) => id === speakerId)?.name;
-            return (
-              <li key={entry.id}>
-                {parent && parent.id !== thread[index - 1]?.id && (
-                  <p className="muted small">{t('前の話題：{name}', { name: entryLabel(parent) })}</p>
-                )}
-                {reply && parent && (
-                  <blockquote>
-                    <span className="muted small">{t('相手の返信')}</span>
-                    <p>{reply}</p>
-                  </blockquote>
-                )}
-                <div className={entry.id === id ? 'entry-thread-message current' : 'entry-thread-message'}>
-                  <div>
-                    <p className="muted small">{entry.id === id ? t('開いている話題') : speaker}</p>
-                    {entry.id === id
-                      ? <span aria-current="true">{label}</span>
-                      : <button type="button" className="link" aria-expanded={expanded === entry.id}
-                        onClick={() => setExpanded(expanded === entry.id ? null : entry.id)}>{label}</button>}
-                    {expanded === entry.id && entry.id !== id && <>
-                      {entry.text && entry.text !== label && <p>{entry.text}</p>}
-                      <button type="button" className="link small-link" onClick={() => onNavigate('/edit/' + encodeURIComponent(entry.id))}>{t('話題を開く')}</button>
-                    </>}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {showThread && (!id || editing) && <ThreadTimeline entries={preview} people={people} currentId={draftId} />}
       <div className="entry-thread-actions">
+        {id && showThread && <button type="button" className="btn small primary" onClick={() => onNavigate('/thread/' + encodeURIComponent(id))}>{t('スレッドを開く')}</button>}
         {id && <button type="button" className="btn small" onClick={() => onNavigate('/new?previous=' + encodeURIComponent(id))}>{t('続きの話題を書く')}</button>}
         <button type="button" className="link small-link" aria-expanded={editing}
           onClick={() => { setEditing(!editing); setChoosing(!editing && !previousId); }}>
@@ -87,7 +61,7 @@ export function EntryThread({ entries, people, id, previousId, previousReply, on
           {previous ? t('前の話題を変更') : t('前の話題を選ぶ')}
         </button>
         {previous && <span className="muted small">{entryLabel(previous)}</span>}
-        {previousId && <button type="button" className="link small-link" onClick={() => { onPrevious(null); setExpanded(null); }}>{t('紐づけを外す')}</button>}
+        {previousId && <button type="button" className="link small-link" onClick={() => { onPrevious(null); }}>{t('紐づけを外す')}</button>}
       </div>}
       {choosing && (
         <div className="field">
@@ -96,7 +70,6 @@ export function EntryThread({ entries, people, id, previousId, previousReply, on
             {matches.slice(0, 20).map((entry) => (
               <li key={entry.id}><button type="button" className="link" onClick={() => {
                 onPrevious(entry.id);
-                setExpanded(null);
                 setChoosing(false);
                 setQuery('');
               }}>{entryLabel(entry)}</button></li>
@@ -114,4 +87,73 @@ export function EntryThread({ entries, people, id, previousId, previousReply, on
       )}
     </section>
   );
+}
+
+export function ThreadScreen({ id }: { id: ID }) {
+  const { entries, people } = useData();
+  const thread = useMemo(() => conversationThread(entries, id), [entries, id]);
+  const viewport = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = viewport.current;
+    const current = panel?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (panel && current) panel.scrollTop += current.getBoundingClientRect().top - panel.getBoundingClientRect().top - 110;
+  }, [id, thread.length]);
+
+  return (
+    <div className="screen thread-screen">
+      <Header title={t('会話のスレッド')} left={<button className="link" onClick={() => back('/edit/' + encodeURIComponent(id))}>{t('‹ 戻る')}</button>} />
+      {thread.length > 0 ? <>
+        <div className="thread-viewport" ref={viewport} tabIndex={0} aria-label={t('会話のスレッド')}>
+          <ThreadTimeline entries={thread} people={people} currentId={id} onOpen={(entryId) => go('/edit/' + encodeURIComponent(entryId))} />
+        </div>
+        <div className="thread-footer">
+          <button className="btn primary block" onClick={() => go('/new?previous=' + encodeURIComponent(id))}>{t('続きの話題を書く')}</button>
+        </div>
+      </> : <p className="empty">{t('元の話題が見つかりません。')}</p>}
+    </div>
+  );
+}
+
+function ThreadTimeline({ entries, people, currentId, onOpen }: {
+  entries: ThreadMessage[];
+  people: Person[];
+  currentId: ID;
+  onOpen?: (id: ID) => void;
+}) {
+  const threadById = new Map(entries.map((entry) => [entry.id, entry]));
+  const personById = new Map(people.map(({ id, name }) => [id, name]));
+
+  return <ol className="thread-timeline">
+    {entries.map((entry, index) => {
+      const prior = entries[index - 1];
+      const parent = entry.previousEntryId ? threadById.get(entry.previousEntryId) : undefined;
+      const current = currentId === entry.id;
+      const own = entry.speaker?.kind === 'self';
+      const name = own ? t('自分') : (entry.speaker?.kind === 'person' ? personById.get(entry.speaker.id) : undefined) ?? t('話した人は未設定');
+      return <li key={entry.id}>
+        {prior?.talkedOn !== entry.talkedOn && <p className="thread-divider"><time dateTime={entry.talkedOn}>{formatDate(entry.talkedOn)}</time></p>}
+        {parent && prior?.id !== parent.id && (
+          <p className="thread-divider">{t('前の話題：{name}', { name: entryLabel(parent) })}</p>
+        )}
+        {parent && entry.previousReply?.trim() && (
+          <div className="thread-message">
+            <span className="thread-speaker">{t('相手の返信')}</span>
+            <div className="thread-bubble"><p>{entry.previousReply}</p></div>
+          </div>
+        )}
+        <div className={own ? 'thread-message own' : 'thread-message'} aria-current={current || undefined}>
+          <span className="thread-speaker">{name}{current && <span className="thread-current">{t('開いている話題')}</span>}</span>
+          <div className="thread-bubble">
+            {entry.title?.trim() && <strong>{entry.title}</strong>}
+            {entry.text.trim() && <p>{entry.text}</p>}
+            {!entry.text.trim() && !entry.title?.trim() && <p className="muted">{t('（本文なし）')}</p>}
+          </div>
+          {onOpen && <button className="link small-link thread-open" type="button" onClick={() => onOpen(entry.id)}
+            aria-label={t('「{name}」を開く', { name: entryLabel(entry) || t('（本文なし）') })}>
+            {t('話題を開く')}
+          </button>}
+        </div>
+      </li>;
+    })}
+  </ol>;
 }
