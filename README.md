@@ -10,7 +10,7 @@
 - データは端末内（IndexedDB）。設定からJSONでバックアップの書き出し・読み込み
 - iPhoneのSafariで「ホーム画面に追加」するとアプリのように使える
 
-「AI返信サポート」の「端末内で話題を探す（試作）」では、入力したやり取りの意味に近い保存済みの話題を最大3件表示します。最初の検索で日本語モデルと実行用ファイルを取得します。入力したやり取りと保存済みの話題は、ブラウザの中だけで処理します。 [日本語モデル Ruri v3](https://huggingface.co/cl-nagoya/ruri-v3-30m) · [ONNX版（Apache-2.0）](https://huggingface.co/sirasagi62/ruri-v3-30m-ONNX)
+「相談」タブで会話を入力すると、意味に近い保存済みの話題を最大3件検索できます。最初の検索で日本語モデルと実行用ファイルを取得します。検索はブラウザの中だけで処理します。返信案の生成には、設定したClaude APIキーを使います。「返信案を作る」を押したとき、入力した会話と選んだ話題をClaudeに送ります。 [日本語モデル Ruri v3](https://huggingface.co/cl-nagoya/ruri-v3-30m) · [ONNX版（Apache-2.0）](https://huggingface.co/sirasagi62/ruri-v3-30m-ONNX)
 
 ## 構成
 

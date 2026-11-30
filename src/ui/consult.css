@@ -1,0 +1,7 @@
+.consult-panel { gap: 8px; }
+.consult-panel p { margin: 0; }
+.consult-text { display: block; min-height: 0; margin-block-start: 4px; }
+.consult-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.local-topic-results li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 12px; }
+.local-topic-results li > .link { width: 100%; min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.local-topic-results li > .link > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
