@@ -1,3 +1,4 @@
+import { CHAT_AI_LABEL } from './aiTools';
 import { back, go } from './hooks';
 import { Header } from './components';
 import { useFeatures } from './features';
@@ -165,9 +166,9 @@ const GUIDE: Section[] = [
   {
     key: 'consult', title: 'AI', lead: '返信・会話練習・文字起こしを使う',
     more: [
-      '「話題検索」で、相手のメッセージに合う話題を候補数や方向性を選んで探せる',
-      '「チャットAI」では、依頼文のコピーから結果の取り込みまで進められる',
-      '「文字起こし」から録音を追加し、結果を話題に保存できる',
+      '「保存済みの話題を探す」で、相手のメッセージに合う話題を候補数や方向性を選んで探せる',
+      '「アプリ外でAIを使う」では、依頼文のコピーから結果の取り込みまで進められる',
+      '「録音の文字起こし」から録音を追加し、結果を話題に保存できる',
       '「会話練習」で、保存した話題を選んでやりとりを練習できる',
       '相手のメッセージを貼り付けて「話題を探す」を押すと、保存した話題の中から近い候補が出る',
       'ClaudeのAPIキーを設定すると、選んだ話題を参考に返信案を作り、内容を確認して話題に残せる',
@@ -220,7 +221,7 @@ function ReplyUseCase() {
         </li>
         <li>
           <h3><span className="guide-num" aria-hidden="true">2</span>{t('保存済みの話題をチャットAIに渡す')}</h3>
-          <p>{t('「チャットAIに渡す」で「依頼用プロンプト作成」を開き、「保存済みの話題を探す」をオンにします。ファイルで渡す場合は、書き出したファイルと依頼文を同じチャットに送ります。')}</p>
+          <p>{t('「アプリ外でAIを使う」で「依頼用プロンプト作成」を開き、「保存済みの話題を探す」をオンにします。ファイルで渡す場合は、書き出したファイルと依頼文を同じチャットに送ります。')}</p>
           <img className="guide-example-shot" src={`${base}guide/reply-file.webp`} width={367} height={387}
             alt={t('依頼文のコピーと話題ファイルの書き出し画面')} loading="lazy" />
           <div className="guide-example-message">
@@ -254,7 +255,7 @@ function ReplyUseCase() {
             alt={t('チャットAIと考えた返信案の取り込み確認画面')} loading="lazy" />
         </li>
       </ol>
-      <button type="button" className="link small-link" onClick={() => go(consultTab ? '/ai/chat' : '/import/reply')}>{t('チャットAIに渡す')}</button>
+      <button type="button" className="link small-link" onClick={() => go(consultTab ? '/ai/chat' : '/import/reply')}>{t(CHAT_AI_LABEL)}</button>
     </section>
   );
 }

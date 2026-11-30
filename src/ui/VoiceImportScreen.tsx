@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { maxVoiceBytes, runVoiceQueue, saveVoiceSchedule, voiceProgress, voiceProgressEvent, voiceSchedule } from '../core/voiceQueue';
+import { isVoiceFile, voiceFileAccept } from '../core/voiceFile';
 import { newId, today } from '../core/types';
 import type { VoiceFailure, VoiceJob, VoiceSchedule } from '../core/voiceTypes';
 import { t } from '../i18n';
 import { ChoiceField } from './ChoiceField';
 import { Header } from './components';
 import { useVoiceJobs } from './voiceJobs';
-import { back, go, useData, useStore } from './hooks';
+import { back, useData, useStore } from './hooks';
 import { toast } from './interact';
 
 const failures: Record<VoiceFailure, string> = {
@@ -26,6 +27,7 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
   const [progress, setProgress] = useState(voiceProgress);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     const update = () => setProgress(voiceProgress());
@@ -46,34 +48,63 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
     setError('');
     try {
       const now = Date.now();
-      const accepted = files.filter((file) => file.size > 0 && file.size <= maxVoiceBytes);
-      await store.addVoiceJobs(accepted.map((file) => ({
+      const accepted: File[] = [];
+      const issues = new Set<string>();
+      for (const file of files) {
+        if (!file.size || file.size > maxVoiceBytes) {
+          issues.add(t('空のファイルや40MBを超える録音は追加できません。'));
+        } else if (!await isVoiceFile(file)) {
+          issues.add(t('音声ファイルを選んでください。動画や文書は取り込めません。'));
+        } else {
+          accepted.push(file);
+        }
+      }
+      if (accepted.length) await store.addVoiceJobs(accepted.map((file) => ({
         id: newId(), title: file.name.replace(/\.[^.]+$/, ''), talkedOn: today(new Date(file.lastModified || now)),
         addedAt: now, audio: file,
       })));
-      if (accepted.length !== files.length) setError(t('空のファイルや40MBを超える録音は追加できません。'));
+      if (issues.size) setError([...issues].join(' '));
     } catch { setError(t('録音を追加できませんでした。空き容量を確認してください。')); }
     finally { setAdding(false); }
   };
-  const process = () => {
+  const process = async (retryId?: string) => {
+    if (starting || progress) return;
+    setStarting(true);
     setError('');
-    void runVoiceQueue(store).catch(() => setError(t('録音を処理できませんでした。もう一度お試しください。')));
+    try {
+      if (!await runVoiceQueue(store, false, retryId)) {
+        setError(t('処理できる録音がありません。別のタブで処理中の場合は、終了してからお試しください。'));
+      }
+    } catch { setError(t('録音を処理できませんでした。もう一度お試しください。')); }
+    finally { setStarting(false); }
   };
+  const ready = jobs.filter(({ audio, failure }) => audio && !failure).length;
+
 
   return (
     <div className={embedded ? 'ai-tool' : 'screen'}>
-      {embedded ? <h2 className="ai-tool-title">{t('録音の文字起こし')}</h2>
-        : <Header title={t('録音の文字起こし')} left={<button className="link" onClick={() => back('/import')}>{t('‹ 戻る')}</button>} />}
+      {!embedded && <Header title={t('録音の文字起こし')} left={<button className="link" onClick={() => back('/import')}>{t('‹ 戻る')}</button>} />}
       <div className="form">
         <section className="panel form">
           <h2>{t('録音を追加')}</h2>
           <label className="field">
             {t('音声ファイルを選ぶ')}
-            <input type="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.caf,.ogg,.webm,.mp4" multiple disabled={adding}
+            <input type="file" className="voice-file" accept={voiceFileAccept} multiple disabled={adding}
               onChange={(event) => { void add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
           </label>
           <p className="muted small">{t('ボイスメモは「共有」から「ファイルに保存」して、ここで選びます。1件10分・40MBまでです。')}</p>
+          {error && <p className="ai-msg error" role="alert">{error}</p>}
           <p className="muted small">{t('初回はWhisperモデルをダウンロードします。音声と文字起こしはこの端末内で処理します。')}</p>
+        </section>
+        <section className="panel form">
+          <h2>{t('読み込んだ録音')}</h2>
+          <button className="btn small primary" type="button" disabled={adding || starting || !!progress || !ready} onClick={() => void process()}>
+            {t('今すぐ文字起こし')}
+          </button>
+          {loadError && <p className="ai-msg error" role="alert">{t('録音の一覧を読み込めませんでした。もう一度開いてください。')}</p>}
+          {!loadError && !jobs.length && <p className="muted small">{t('録音はまだありません。')}</p>}
+          {jobs.map((job) => <VoiceItem key={job.id} job={job} people={people}
+            progress={progress?.id === job.id ? progress : null} busy={starting || !!progress} onRetry={() => void process(job.id)} />)}
         </section>
         <section className="panel form">
           <h2>{t('定期実行')}</h2>
@@ -81,7 +112,7 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
           {config.enabled && <>
             <label className="field">
               {t('実行時刻')}
-              <input type="time" value={config.time} onChange={(event) => {
+              <input className="voice-time" type="time" value={config.time} onChange={(event) => {
                 if (event.target.value) settings({ ...config, time: event.target.value });
               }} />
             </label>
@@ -89,27 +120,16 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
             <p className="muted small">{t('アプリを表示中に実行します。時刻に閉じていた場合は、次に開いたときに待機中の録音を処理します。')}</p>
           </>}
         </section>
-        <section className="panel form">
-          <h2>{t('読み込んだ録音')}</h2>
-          <button className="btn small" type="button" disabled={!!progress || !jobs.some(({ audio, failure }) => audio && !failure)} onClick={process}>
-            {t('今すぐ文字起こし')}
-          </button>
-          {loadError && <p className="ai-msg error" role="alert">{t('録音の一覧を読み込めませんでした。もう一度開いてください。')}</p>}
-          {error && <p className="ai-msg error" role="alert">{error}</p>}
-          {!loadError && !jobs.length && <p className="muted small">{t('録音はまだありません。')}</p>}
-          {jobs.map((job) => <VoiceItem key={job.id} job={job} people={people}
-            phase={progress?.id === job.id ? progress.phase : undefined} busy={!!progress} />)}
-        </section>
-        <button className="link small-link" type="button" onClick={() => go('/import/people')}>{t('LINEなどから相手を取り込む')}</button>
       </div>
     </div>
   );
 }
 
-function VoiceItem({ job, people, phase, busy }: {
+function VoiceItem({ job, people, progress, busy, onRetry }: {
   job: VoiceJob;
   people: { id: string; name: string }[];
-  phase?: NonNullable<ReturnType<typeof voiceProgress>>['phase'];
+  progress: ReturnType<typeof voiceProgress>;
+  onRetry: () => void;
   busy: boolean;
 }) {
   const store = useStore();
@@ -120,6 +140,7 @@ function VoiceItem({ job, people, phase, busy }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const text = edited ?? job.transcript ?? '';
+  const phase = progress?.phase;
   const act = async (action: () => Promise<unknown>) => {
     setSaving(true);
     setError('');
@@ -130,7 +151,9 @@ function VoiceItem({ job, people, phase, busy }: {
 
   return <article className="form voice-item">
     <h3>{job.title || t('録音')}</h3>
-    {phase && <p className="muted small" role="status">{t(phase === 'model' ? '文字起こしモデルを準備中…' : phase === 'decoding' ? '音声を読み込み中…' : '文字起こし中…')}</p>}
+    {phase && <p className="muted small" role="status">{phase === 'model' && progress?.percent !== undefined
+      ? t('文字起こしモデルを取得中（{n}%）', { n: progress.percent })
+      : t(phase === 'model' ? '文字起こしモデルを準備中…' : phase === 'decoding' ? '音声を読み込み中…' : '文字起こし中…')}</p>}
     {!phase && job.failure && <p className="ai-msg error" role="alert">{t(failures[job.failure])}</p>}
     {!phase && !job.failure && job.audio && <p className="muted small">{t('待機中')}</p>}
     {job.transcript && <>
@@ -148,7 +171,7 @@ function VoiceItem({ job, people, phase, busy }: {
     {error && <p className="ai-msg error" role="alert">{error}</p>}
     <div className="voice-item-actions">
       {job.audio && job.failure && <button className="link small-link" type="button" disabled={busy || saving}
-        onClick={() => void act(() => store.updateVoiceJob({ ...job, failure: undefined }))}>{t('待機に戻す')}</button>}
+        onClick={onRetry}>{t('この録音をもう一度文字起こし')}</button>}
       <button className="link small-link danger" type="button" disabled={busy || saving}
         onClick={() => { if (confirm(t('この録音の読み込みを取り消しますか？'))) void act(() => store.deleteVoiceJob(job.id)); }}>{t('取り込みを取り消す')}</button>
     </div>

@@ -833,3 +833,7 @@ html.kb-open .ad-banner { display: none; }
 .voice-item { border-top: 1px solid var(--line); padding-block: 10px; min-width: 0; }
 .voice-item h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 .voice-item-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+
+.field input.voice-time { display: block; appearance: none; inline-size: min(100%, 10rem); min-inline-size: 0; min-height: 44px; text-align: start; }
+.voice-time::-webkit-date-and-time-value { text-align: start; }
+.field input.voice-file { max-inline-size: 100%; min-inline-size: 0; }

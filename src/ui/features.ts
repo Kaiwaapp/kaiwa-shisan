@@ -1,3 +1,4 @@
+import { CHAT_AI_LABEL } from './aiTools';
 // 設定 > 機能とカスタマイズ のオンオフ。オフにしても画面に出さないだけで、データは消さない。
 // 端末ごとの表示設定なので localStorage に置く(バックアップには含めない)。
 import { useSyncExternalStore } from 'react';
@@ -74,8 +75,8 @@ export const FEATURE_LABELS: Record<keyof Features, { label: string; note: strin
   memo: { label: '話題のメモ', note: '話題の本文とは別に、相手の反応などを書いておく欄' },
   copy: { label: 'コピーボタン', note: '一覧と話題を開いた画面のコピーボタン' },
   images: { label: '画像の添付', note: '話題に写真やスクショを添付する機能' },
-  replyShortcut: { label: 'チャットAIに渡す', note: '話題一覧に、チャットAIへの返信相談や保存を始めるボタンを表示する' },
-  consultTab: { label: 'AIタブ', note: '下のメニューに、返信・話題検索・会話練習・文字起こし・チャットAIをまとめた「AI」を表示する' },
+  replyShortcut: { label: CHAT_AI_LABEL, note: '話題一覧に、チャットAIへの返信相談や保存を始めるボタンを表示する' },
+  consultTab: { label: 'AIタブ', note: '下のメニューに、返信・話題検索・会話練習・録音の文字起こし・アプリ外でのAI活用をまとめた「AI」を表示する' },
   replyDemo: { label: 'AIチャットのお試し小窓', note: '話題の記録画面にAIチャットのお試しボタンを表示する' },
   calendarHistory: { label: 'カレンダーに話題の履歴を表示', note: 'カレンダーの日付を選ぶと、その日に話した記録を表示する' },
   pressHint: { label: '長押し操作の案内', note: 'まだ確認していない場合、一覧に長押し操作の案内を表示する' },

@@ -12,7 +12,8 @@ import { useFeatures } from './features';
 import { go, pageScroller, useData, usePref } from './hooks';
 import { copyText, toastError } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
-import { SegmentedControl } from './SegmentedControl';
+import { AI_TOOLS, type AiTool } from './aiTools';
+import { Icon } from './icons';
 import { ChoiceField } from './ChoiceField';
 import { ConsultChoices } from './ConsultChoices';
 import { PracticePanel } from './PracticeScreen';
@@ -31,9 +32,6 @@ const PURPOSES: Record<keyof typeof REPLY_PURPOSES, string> = {
   plan: '日程を決める', feelings: '気持ちを伝える', decline: 'やんわり断る', apologize: '謝る', thank: 'お礼を伝える',
 };
 
-export type AiTool = 'reply' | 'search' | 'practice' | 'voice' | 'chat';
-export const aiTools: AiTool[] = ['reply', 'search', 'practice', 'voice', 'chat'];
-
 export default function ConsultScreen({ consultation, setConsultation, onOpenReply, requestedTool, voiceTool, chatTool }: {
   consultation: Consultation;
   setConsultation: Dispatch<SetStateAction<Consultation>>;
@@ -49,16 +47,14 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [error, setError] = useState('');
   const aiProvider = useAiProvider();
   const { provider, choose, deviceReady, engine, recheck } = aiProvider;
-  const [lastTool, setLastTool] = usePref<AiTool>('consult:tab', 'reply');
-  const tool = requestedTool ?? (aiTools.includes(lastTool) ? lastTool : 'reply');
-  const [opened, setOpened] = useState<AiTool[]>([tool]);
+  const tool = requestedTool;
+  const selectedTool = AI_TOOLS.find(({ id }) => id === tool);
+  const [opened, setOpened] = useState<AiTool[]>(tool ? [tool] : []);
   useEffect(() => {
-    setOpened((current) => current.includes(tool) ? current : [...current, tool]);
-    if (requestedTool && requestedTool !== lastTool) setLastTool(requestedTool);
-  }, [tool, requestedTool, lastTool]);
-  const changeTool = (next: AiTool) => {
-    if (next === tool) return;
-    location.replace('#/ai/' + next);
+    if (tool) setOpened((current) => current.includes(tool) ? current : [...current, tool]);
+  }, [tool]);
+  const changeTool = (next?: AiTool) => {
+    location.replace('#/ai' + (next ? '/' + next : ''));
     pageScroller().scrollTo(0, 0);
   };
   const [download, setDownload] = useState<number>();
@@ -130,18 +126,17 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
 
   return (
     <div className="screen">
-      <Header title={t('AI')} />
-      <div className="consult-tabs">
-        <SegmentedControl wide label={t('AIの機能')} value={tool}
-          items={[
-            { value: 'reply', label: t('返信') },
-            { value: 'search', label: t('話題検索') },
-            { value: 'practice', label: t('会話練習') },
-            { value: 'voice', label: t('文字起こし') },
-            { value: 'chat', label: t('チャットAI') },
-          ]}
-          onChange={changeTool} />
-      </div>
+      <Header title={t(selectedTool?.label ?? 'AI')} left={selectedTool &&
+        <button className="link" type="button" onClick={() => changeTool()}>{t('‹ AI')}</button>} />
+      {!selectedTool && <ul className="rows ai-menu" aria-label={t('AIの機能')}>
+        {AI_TOOLS.map(({ id, label, detail, icon }) => <li key={id}>
+          <button className="ai-menu-item" type="button" onClick={() => go('/ai/' + id)}>
+            <span className="ai-menu-icon"><Icon name={icon} /></span>
+            <span className="ai-menu-copy"><strong>{t(label)}</strong><small>{t(detail)}</small></span>
+            <span className="chev" aria-hidden="true">›</span>
+          </button>
+        </li>)}
+      </ul>}
       <div hidden={tool !== 'reply' && tool !== 'search'}>
         <div className="form">
           <label className="field">
