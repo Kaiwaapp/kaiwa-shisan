@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { aiErrorMessage, practiceConversation, type PracticeLine } from '../core/ai';
+import { aiErrorMessage, practiceConversation, PRACTICE_STYLES, type PracticeLine } from '../core/ai';
 import { deviceReplyError } from '../core/deviceReplies';
 import { searchEntries } from '../core/search';
 import { entryLabel } from '../core/types';
@@ -7,7 +7,8 @@ import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
 import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { Header, PICK_PAGE, PickerSearch, PickRow } from './components';
-import { back, go, useData, useStore } from './hooks';
+import { back, go, useData, usePref, useStore } from './hooks';
+import { ChoiceField } from './ChoiceField';
 import './practice.css';
 
 const ROUNDS = 3;
@@ -34,6 +35,7 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
   const [modelInUse, setModelInUse] = useState<Parameters<typeof practiceConversation>[0]>();
   const [download, setDownload] = useState<number>();
   const [scene, setScene] = useState('');
+  const [style, setStyle] = usePref<keyof typeof PRACTICE_STYLES>('practice:reply-style', 'natural');
   const [lines, setLines] = useState<PracticeLine[]>([]);
   const [answer, setAnswer] = useState('');
   const [note, setNote] = useState('');
@@ -62,7 +64,7 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
     try {
       const reply = await practiceConversation(model, scene.trim() || t('初対面で雑談する'), {
         title: topic.title?.slice(0, 150) ?? '', text: topic.text.slice(0, 2500),
-      }, next, controller.signal, setDownload);
+      }, next, style, controller.signal, setDownload);
       if (controller.signal.aborted) return;
       setModelInUse(model);
       setLines([...next, { role: 'assistant', content: reply }]);
@@ -116,6 +118,12 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
             <input type="text" value={scene} maxLength={150} placeholder={t('初対面で雑談する')}
               disabled={busy} onChange={(e) => setScene(e.target.value)} />
           </label>
+          <ChoiceField label={t('相手の返信の傾向')} value={style} onChange={setStyle} disabled={busy} options={[
+            { value: 'natural', label: t('自然に返す') },
+            { value: 'curious', label: t('質問で広げる') },
+            { value: 'brief', label: t('短く返す') },
+            { value: 'reserved', label: t('少しそっけない') },
+          ]} />
           <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
           {ready ? <>
             {provider === 'device' ? <DeviceAiInfo engine={engine} />

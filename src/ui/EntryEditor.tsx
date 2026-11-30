@@ -14,6 +14,7 @@ import { compressImage, ImageStrip } from './images';
 import { HoldButton } from './fab';
 import { guessReading } from './reading';
 import { ReplyDemo } from './ReplyDemo';
+import { EntryVoiceInput } from './EntryVoiceInput';
 import { EntryThread } from './EntryThread';
 
 function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
@@ -299,6 +300,8 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           ref={!existing ? autoFocusRef : undefined}
           rows={existing || initialReply ? 6 : 4}
         />
+        {feat.voiceInput && <EntryVoiceInput onInsert={(value) => setText((current) =>
+          current.trim() ? current + (current.endsWith('\n') ? '' : '\n') + value : value)} />}
         {((text.trim() && (feat.copy || 'share' in navigator)) || (showTitle && feat.copy && title.trim())) && (
           <div className="copy-row">
             {text.trim() && 'share' in navigator && (
@@ -310,6 +313,12 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {feat.copy && text.trim() && <button type="button" className="link small-link copy-line" onClick={(e) => copyText(text, e.currentTarget)}>{t('⧉ 本文をコピー')}</button>}
           </div>
         )}
+        <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
+          draft={{ title, text, speaker: speaker ?? undefined, talkedOn }}
+          onPrevious={(previous) => {
+            if (previous !== previousId) setPreviousReply('');
+            setPreviousId(previous);
+          }} onReply={setPreviousReply} onNavigate={navigateThread} />
         <section className="field">
           <label>{t('話した相手')}</label>
           <ComboPicker
@@ -347,7 +356,10 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           </label>
         )}
         {showMemo && (memoOpen
-          ? <textarea className="textarea memo-field" rows={4} ref={!memo ? autoFocusRef : undefined} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t('メモ（相手の反応など）')} aria-label={t('メモ')} />
+          ? <div className="entry-memo">
+            <textarea className="textarea memo-field" rows={4} ref={!memo ? autoFocusRef : undefined} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t('メモ（相手の反応など）')} aria-label={t('メモ')} aria-describedby="entry-memo-search-hint" />
+            <small className="muted" id="entry-memo-search-hint">{t('メモは話題検索の参考になります。')}</small>
+          </div>
           : <button type="button" className="link small-link memo-add" onClick={() => setMemoOpen(true)}>{t('＋ メモを書く')}</button>)}
         {showMemo && feat.copy && memoOpen && memo.trim() && (
           <button type="button" className="link small-link copy-line" onClick={(e) => copyText(memo, e.currentTarget)}>{t('⧉ メモをコピー')}</button>
@@ -358,12 +370,6 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {t('この話題で練習する')}
           </button>
         )}
-        <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
-          draft={{ title, text, speaker: speaker ?? undefined, talkedOn }}
-          onPrevious={(previous) => {
-            if (previous !== previousId) setPreviousReply('');
-            setPreviousId(previous);
-          }} onReply={setPreviousReply} onNavigate={navigateThread} />
         <details className="entry-details" open={recordDetailsOpen} onToggle={(e) => setRecordDetailsOpen(e.currentTarget.open)}>
           <summary>{t('記録の詳細')} <span className="muted small">{t('話した人：{name}', { name: speakerName })}</span></summary>
           <div className="form">

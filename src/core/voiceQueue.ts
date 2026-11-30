@@ -6,7 +6,7 @@ export const voiceScheduleEvent = 'kaiwa-voice-schedule';
 export const voiceProgressEvent = 'kaiwa-voice-progress';
 export const maxVoiceBytes = 40 * 1024 * 1024;
 const sampleRate = 16_000;
-const maxSeconds = 600;
+export const voiceMaxSeconds = 600;
 const workerTimeout = 8 * 60_000;
 
 export function voiceSchedule(): VoiceSchedule {
@@ -22,7 +22,8 @@ export function saveVoiceSchedule(settings: VoiceSchedule) {
   dispatchEvent(new Event(voiceScheduleEvent));
 }
 
-type VoiceProgress = { id: string; phase: 'decoding' | 'model' | 'transcribing'; percent?: number };
+export type VoicePhase = { phase: 'decoding' | 'model' | 'transcribing'; percent?: number };
+type VoiceProgress = VoicePhase & { id: string };
 let progress: VoiceProgress | null = null;
 let running = false;
 export const voiceProgress = () => progress;
@@ -32,7 +33,7 @@ function setProgress(value: VoiceProgress | null) {
   dispatchEvent(new Event(voiceProgressEvent));
 }
 
-class VoiceError extends Error {
+export class VoiceError extends Error {
   constructor(readonly failure: VoiceFailure) { super(failure); }
 }
 
@@ -59,7 +60,7 @@ async function decode(blob: Blob) {
     try { buffer = await decodeAt(44_100); }
     catch { throw new VoiceError('audio'); }
   }
-  if (buffer.duration > maxSeconds) throw new VoiceError('duration');
+  if (buffer.duration > voiceMaxSeconds) throw new VoiceError('duration');
 
   const ratio = buffer.sampleRate / sampleRate;
   const mono = new Float32Array(Math.floor(buffer.length / ratio));
@@ -76,18 +77,43 @@ async function decode(blob: Blob) {
   return mono;
 }
 
-function transcribe(worker: Worker, request: VoiceRequest, id: string) {
+function makeWorker() {
+  return new Worker(new URL('./voiceTranscribe.worker.ts', import.meta.url), { type: 'module' });
+}
+
+function transcribe(worker: Worker, request: VoiceRequest, onProgress: (phase: VoicePhase) => void, signal?: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new VoiceError('recognition')), workerTimeout);
-    worker.onmessage = ({ data }: MessageEvent<VoiceResult>) => {
-      if (data.phase === 'model' || data.phase === 'transcribing') setProgress({ id, phase: data.phase, percent: data.percent });
-      if (data.phase === 'done') { clearTimeout(timer); resolve(data.text); }
-      if (data.phase === 'error') { clearTimeout(timer); reject(new VoiceError(data.failure)); }
+    const finish = (complete: () => void) => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      worker.onmessage = worker.onerror = null;
+      complete();
     };
-    worker.onerror = () => { clearTimeout(timer); reject(new VoiceError('model')); };
+    const abort = () => finish(() => reject(signal?.reason));
+    const timer = setTimeout(() => finish(() => reject(new VoiceError('recognition'))), workerTimeout);
+    if (signal?.aborted) { abort(); return; }
+    signal?.addEventListener('abort', abort, { once: true });
+    worker.onmessage = ({ data }: MessageEvent<VoiceResult>) => {
+      if (data.phase === 'model' || data.phase === 'transcribing') onProgress(data);
+      if (data.phase === 'done') finish(() => resolve(data.text));
+      if (data.phase === 'error') finish(() => reject(new VoiceError(data.failure)));
+    };
+    worker.onerror = () => finish(() => reject(new VoiceError('model')));
     try { worker.postMessage(request, [request.samples.buffer]); }
-    catch { clearTimeout(timer); reject(new VoiceError('recognition')); }
+    catch { finish(() => reject(new VoiceError('recognition'))); }
   });
+}
+
+export async function transcribeRecording(
+  audio: Blob, language: VoiceLanguage, onProgress: (phase: VoicePhase) => void, signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  onProgress({ phase: 'decoding' });
+  const samples = await decode(audio);
+  signal.throwIfAborted();
+  const worker = makeWorker();
+  try { return await transcribe(worker, { samples, language }, onProgress, signal); }
+  finally { worker.terminate(); }
 }
 
 export async function runVoiceQueue(store: Store, automatic = false, retryId?: string, preferredLanguage?: VoiceLanguage) {
@@ -106,9 +132,9 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
         try {
           setProgress({ id: job.id, phase: 'decoding' });
           const samples = await decode(job.audio!);
-          worker ??= new Worker(new URL('./voiceTranscribe.worker.ts', import.meta.url), { type: 'module' });
+          worker ??= makeWorker();
           const language = preferredLanguage ?? job.language ?? currentLang();
-          const transcript = await transcribe(worker, { samples, language }, job.id);
+          const transcript = await transcribe(worker, { samples, language }, (phase) => setProgress({ id: job.id, ...phase }));
           const draft = { ...job, language, transcript, audio: undefined, failure: undefined };
           if (await store.updateVoiceJob(draft) && automatic && voiceSchedule().autoSave) {
             try { await store.saveVoiceDraft(draft); }

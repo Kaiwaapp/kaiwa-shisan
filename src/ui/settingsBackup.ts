@@ -9,6 +9,8 @@ const AI_OPTIONS = ['enabled', 'ocr', 'ocrAttach', 'suggest', 'organize', 'profi
 const ENTRY_SORTS = ['manual', 'viewed', 'newest', 'oldest', 'updated'];
 const NAME_SORTS = ['manual', 'viewed', 'last', 'first', 'count', 'name'];
 
+const TOPIC_SEARCH_FITS = Array.from({ length: 101 }, (_, value) => String(value));
+
 const preferences: Record<string, readonly string[]> = {
   entrySort: ENTRY_SORTS,
   detailSort: ENTRY_SORTS,
@@ -21,8 +23,11 @@ const preferences: Record<string, readonly string[]> = {
   'consult:ai-provider': ['device', 'api', 'auto'],
   'consult:reply-mode': ['natural', 'deepen', 'explore', 'share'],
   'consult:reply-count': ['1', '3', '5'],
+  'practice:reply-style': ['natural', 'curious', 'brief', 'reserved'],
   'voice:language': ['ja', 'en', 'auto'],
   'consult:search-count': ['1', '3', '5'],
+  'consult:search-fit': TOPIC_SEARCH_FITS,
+  'import:reply:search-fit': TOPIC_SEARCH_FITS,
   'consult:search-mode': ['natural', 'deepen', 'explore', 'share'],
   'consult:reply-purpose': ['none', 'continue', 'connect', 'invite', 'plan', 'feelings', 'decline', 'apologize', 'thank'],
   'consult:include-situation': ['on', 'off'],

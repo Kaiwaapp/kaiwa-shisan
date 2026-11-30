@@ -24,7 +24,6 @@ import { Fab, createItems, useAddRequest } from './fab';
 import { Icon } from './icons';
 import { GroupBar, GroupToggles, groupHref, groupsOf } from './groups';
 import { RelationBadge, RelationBar, RelationPicker } from './RelationParts';
-import { relationName, useRelations } from './relations';
 import { EntryCalendar, PersonSchedule, PersonTodos } from './schedule';
 import { SegmentedControl } from './SegmentedControl';
 
@@ -326,7 +325,6 @@ function NameRow({ kind, x, sort, showFolder, list }: {
   const { lifted, handlers } = usePress(item, () => go(base + x.id));
   const selecting = useInteract().sel.active;
   const feat = useFeatures();
-  const relations = useRelations();
   return (
     <li className={`row-item pressable with-fav ${lifted ? 'lifted' : ''}`} {...reorderProps(list, kind, x.id)} {...handlers}>
       <span className={kind === 'topic' ? 'name topic-name' : 'name'}>
@@ -337,9 +335,7 @@ function NameRow({ kind, x, sort, showFolder, list }: {
         {showFolder && feat.folders && x.folderId && (
           <span className="reading">▤ {folderPath(data.folders, x.folderId).map((f) => f.name).join(' / ')}</span>
         )}
-        {feat.relations && kind === 'person' && relationName((x as { relation?: string }).relation, relations) && (
-          <span className="reading">{relationName((x as { relation?: string }).relation, relations)}</span>
-        )}
+        {feat.relations && kind === 'person' && <RelationBadge id={(x as { relation?: string }).relation} clickable={false} />}
         {feat.groups && kind === 'person' && (x as { groupIds?: ID[] }).groupIds?.length ? (
           <span className="reading">{groupsOf(data.groups, x as { groupIds?: ID[] }).map((g) => g.name).join('・')}</span>
         ) : null}

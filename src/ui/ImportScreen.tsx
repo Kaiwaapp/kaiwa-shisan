@@ -1,4 +1,6 @@
+import { LineImportHelp } from './LineImportHelp';
 // 他のアプリから取り込む画面(試作)。App.tsx から遅延読み込みされるので、普段の起動には影響しない。
+import { DEFAULT_TOPIC_SEARCH_FIT, topicSearchFit } from '../core/localTopicSearch';
 import { CHAT_AI_LABEL } from './aiTools';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -11,6 +13,7 @@ import { foldersOf, type ImportResult } from '../core/store';
 import { normalize } from '../core/search';
 import { today, type AppData } from '../core/types';
 import { back, formatDate, go, useData, usePref, useStore } from './hooks';
+import { TopicFitSlider } from './TopicFitSlider';
 import { ChoiceField } from './ChoiceField';
 import { Header, LoadMore, useIncremental } from './components';
 import { folderChoices, folderHref } from './folders';
@@ -80,6 +83,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
   const [saveReply, setSaveReply] = useImportToggle('reply:save', true);
   const [copyLink, setCopyLink] = useImportToggle('reply:copy-link', true);
   const [onlyMyTopics, setOnlyMyTopics] = useImportToggle('reply:only-my-topics');
+  const [searchFit, setSearchFit] = usePref('import:reply:search-fit', String(DEFAULT_TOPIC_SEARCH_FIT));
   const [historyMethod, setHistoryMethod] = usePref<'prompt' | 'file'>('import:reply:history-method', 'prompt');
   const [step, setStep] = useState<Step>(() => {
     if (!directReply) return 'source';
@@ -129,7 +133,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
   const savedTopics = useMemo(() => searchTopics.length ? JSON.stringify(searchTopics) : '', [searchTopics]);
   const replyPrompt = replyInput
     ? makeReplyPrompt(new URL(import.meta.env.BASE_URL, location.origin).href, topics, savedTopics, {
-      consult, search: includeSavedTopics, followUp, save: saveReply, copyLink,
+      consult, search: includeSavedTopics, searchFit: topicSearchFit(searchFit), followUp, save: saveReply, copyLink,
       includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
@@ -153,7 +157,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
       {step === 'input' && source === 'reply' && (
         <div className="form">
           <div className="reply-flow">
-            <p>{t('ChatGPTなどに渡す依頼文を作れます。話題検索や返信の相談を頼み、返ってきた返信案を取り込めます。')}</p>
+            <p>{t('ChatGPTなどに、保存済みの話題を探してもらう依頼文を作れます。返信を相談し、返ってきた返信案も取り込めます。')}</p>
             <button type="button" className="link small-link" onClick={() => go('/settings/examples')}>{t('活用例を見る')}</button>
           </div>
           <section className="reply-prompt-settings">
@@ -183,6 +187,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
                     <input type="checkbox" checked={onlyMyTopics} onChange={(e) => setOnlyMyTopics(e.target.checked)} />
                     <span>{t('自分が話した話題だけを探す')}</span>
                   </label>
+                  <TopicFitSlider value={searchFit} onChange={setSearchFit} />
                   <p className="muted small">{t('渡す話題：{n}件', { n: searchTopics.length })}</p>
                   {onlyMyTopics && !searchTopics.length && <p className="muted small">{t('「話した人」が「自分」の話題はまだありません。')}</p>}
                   {savedTopics && (
@@ -348,6 +353,10 @@ function InputStep({ source, raw, fileName, err, onRaw, onNext }: {
   };
   return (
     <div className="form">
+      {source === 'line' && <>
+        <p className="muted small">{t('LINEで書き出した .txt ファイルから、会話を日ごとに話題として取り込めます。トーク1件につきファイル1つを選びます。')}</p>
+        <LineImportHelp />
+      </>}
       <button className="btn block" onClick={() => fileRef.current?.click()}>{t('ファイルを選ぶ（.txt）')}</button>
       <input ref={fileRef} type="file" accept=".txt,text/plain" hidden onChange={(e) => onFile(e.target.files?.[0])} />
       {fileName && <p className="muted small pad">{t('選んだファイル: {f}', { f: fileName })}</p>}
@@ -363,18 +372,7 @@ function InputStep({ source, raw, fileName, err, onRaw, onNext }: {
       </section>
       {err && <p className="ai-msg error">{err}</p>}
       <button className="btn primary block" disabled={!raw.trim()} onClick={onNext}>{t('読み込んで確認する')}</button>
-      {source === 'line' ? (
-        <details className="howto">
-          <summary>{t('LINEのトーク履歴を保存する方法')}</summary>
-          <ol className="import-steps">
-            <li>{t('LINEで取り込みたい相手のトークを開く')}</li>
-            <li>{t('右上の「≡」→「設定」→「トーク履歴を送信」')}</li>
-            <li>{t('「ファイルに保存」を選んで保存する')}</li>
-            <li>{t('上の「ファイルを選ぶ」から、保存した.txtを選ぶ')}</li>
-          </ol>
-          <p className="muted small">{t('相手ごとに1回ずつ取り込みます。グループのトークも取り込めます。')}</p>
-        </details>
-      ) : (
+      {source !== 'line' && (
         <details className="howto">
           <summary>{t('iPhoneのメモをまとめて書き出す方法')}</summary>
           <ol className="import-steps">
@@ -622,7 +620,7 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
               <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
               <span>{t('自分が話したことだけ残す')}</span>
             </label>
-            <p className="muted small">{t('話した日ごとに1件にします。スタンプ・写真は省きます。')}</p>
+            <p className="muted small">{t('話した日ごとに1件にします。スタンプ・写真は省きます。下の一覧で、残したい日だけにチェックを付けられます。')}</p>
           </>
         ) : (
           <>

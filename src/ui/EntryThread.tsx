@@ -45,17 +45,16 @@ export function EntryThread({ entries, people, id, previousId, previousReply, dr
   }, [entries, blocked, choosing, query]);
 
   return (
-    <section className="panel form entry-thread">
-      <h2>{t('会話のスレッド')}</h2>
-      {showThread && (!id || editing) && <ThreadTimeline entries={preview} people={people} currentId={draftId} />}
+    <section className={editing ? 'panel form entry-thread' : 'entry-thread'} aria-label={t('会話のスレッド')}>
       <div className="entry-thread-actions">
-        {id && showThread && <button type="button" className="btn small primary" onClick={() => onNavigate('/thread/' + encodeURIComponent(id))}>{t('スレッドを開く')}</button>}
-        {id && <button type="button" className="btn small" onClick={() => onNavigate('/new?previous=' + encodeURIComponent(id))}>{t('続きの話題を書く')}</button>}
-        <button type="button" className="link small-link" aria-expanded={editing}
+        {id && showThread && <button type="button" className="link small-link thread-entry-link" onClick={() => onNavigate('/thread/' + encodeURIComponent(id))}>{t('スレッドを見る')}</button>}
+        {id && <button type="button" className="link small-link" onClick={() => onNavigate('/new?previous=' + encodeURIComponent(id))}>{t('続きの話題を書く')}</button>}
+        {(entries.length > (id ? 1 : 0) || previousId) && <button type="button" className="link small-link" aria-expanded={editing}
           onClick={() => { setEditing(!editing); setChoosing(!editing && !previousId); }}>
           {previousId ? t('つながりを編集') : t('前の話題をつなぐ')}
-        </button>
+        </button>}
       </div>
+      {showThread && editing && <ThreadTimeline entries={preview} people={people} currentId={draftId} />}
       {editing && <div className="entry-thread-actions">
         <button type="button" className="link small-link" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
           {previous ? t('前の話題を変更') : t('前の話題を選ぶ')}
