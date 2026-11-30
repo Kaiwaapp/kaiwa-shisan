@@ -1,9 +1,16 @@
 export interface LocalTopicDocument {
   id: string;
   text: string;
+  memo?: string;
 }
 
 export type TopicSearchMode = 'natural' | 'deepen' | 'explore' | 'share';
+export const DEFAULT_TOPIC_SEARCH_FIT = 50;
+
+export function topicSearchFit(value: string | number | undefined) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : DEFAULT_TOPIC_SEARCH_FIT;
+}
 export type TopicSearchCount = '1' | '3' | '5';
 
 export const topicSearchModes = {
@@ -18,6 +25,7 @@ export interface LocalTopicSearchRequest {
   documents: LocalTopicDocument[];
   mode?: TopicSearchMode;
   count?: TopicSearchCount;
+  fit?: number;
 }
 
 export type LocalTopicSearchUpdate =
@@ -29,18 +37,28 @@ export type LocalTopicSearchUpdate =
 interface TopicVector {
   id: string;
   values: number[];
+  memo?: number[];
 }
 
-/** Ruriの正規化済みベクトル同士の内積がコサイン類似度になる。 */
-export function closestTopics(query: number[], documents: TopicVector[], minimumScore: number, count = 3, relativeCutoff = 0.045): string[] {
+const similarity = (query: number[], values: number[]) =>
+  values.reduce((sum, value, i) => sum + value * query[i], 0);
+
+/** A recorded situation carries more weight for strict searches. In partial mode either the text or memo can match. */
+export function closestTopics(query: number[], scenario: number[], documents: TopicVector[], fit: number, count = 3, cutoff = 0.045): string[] {
+  const strictness = topicSearchFit(fit) / 100;
   const ranked = documents
-    .map(({ id, values }) => ({ id, score: values.reduce((sum, value, i) => sum + value * query[i], 0) }))
-    .filter(({ score }) => score >= minimumScore)
+    .flatMap(({ id, values, memo }) => {
+      const body = similarity(query, values);
+      const context = memo ? similarity(scenario, memo) : similarity(scenario, values);
+      if (context < 0.50 + strictness * 0.36) return [];
+      const reusable = Math.max(body, memo ? context : -1);
+      const sameSituation = context * 0.75 + body * 0.25;
+      const score = reusable + strictness * (sameSituation - reusable);
+      return score >= 0.76 + strictness * 0.08 ? [{ id, score }] : [];
+    })
     .sort((a, b) => b.score - a.score);
-  // 首位から大きく離れた候補は、件数を埋めるために表示しない。
-  const nearTopCutoff = (ranked[0]?.score ?? 0) - relativeCutoff;
-  return ranked
-    .filter(({ score }) => score >= nearTopCutoff)
-    .slice(0, count)
-    .map(({ id }) => id);
+  const broadCutoff = Math.max(cutoff, 0.07);
+  const strictCutoff = Math.min(cutoff, 0.035);
+  const nearTop = (ranked[0]?.score ?? 0) - (broadCutoff + strictness * (strictCutoff - broadCutoff));
+  return ranked.filter(({ score }) => score >= nearTop).slice(0, count).map(({ id }) => id);
 }

@@ -15,7 +15,7 @@ export function RelationPicker({ value, onChange }: { value: string | undefined;
   return (
     <div className="chips relation-chips">
       {[...shown, ...(kept ? [kept] : [])].map((r) => (
-        <button key={r.id} type="button" className={`chip group ${value === r.id ? 'on' : ''}`} aria-pressed={value === r.id}
+        <button key={r.id} type="button" className={`chip relation ${value === r.id ? 'on' : ''}`} aria-pressed={value === r.id}
           onClick={() => onChange(value === r.id ? undefined : r.id)}>
           {relationLabel(r)}
         </button>
@@ -42,7 +42,7 @@ export function RelationBar({ value, onChange }: { value: string | null; onChang
       {(open || value) && (
         <div className="chips folders">
           {used.map((r) => (
-            <button key={r.id} className={`chip group ${value === r.id ? 'on' : ''}`} aria-pressed={value === r.id} onClick={() => onChange(value === r.id ? null : r.id)}>
+            <button key={r.id} className={`chip relation ${value === r.id ? 'on' : ''}`} aria-pressed={value === r.id} onClick={() => onChange(value === r.id ? null : r.id)}>
               {relationLabel(r)} <span className="n">{counts.get(r.id)}</span>
             </button>
           ))}
@@ -99,9 +99,11 @@ export function RelationsScreen() {
 }
 
 /** 人の画面の上に出す関係のチップ。押すと人タブでその関係に絞り込む */
-export function RelationBadge({ id }: { id: string | undefined }) {
+export function RelationBadge({ id, clickable = true }: { id: string | undefined; clickable?: boolean }) {
   const all = useRelations();
   const r = id ? all.find((x) => x.id === id) : undefined;
   if (!r) return null;
-  return <button className="chip group small" onClick={() => go('/people?rel=' + encodeURIComponent(r.id))}>{relationLabel(r)}</button>;
+  return clickable
+    ? <button className="chip relation small" type="button" onClick={() => go('/people?rel=' + encodeURIComponent(r.id))}>{relationLabel(r)}</button>
+    : <span className="chip relation small">{relationLabel(r)}</span>;
 }

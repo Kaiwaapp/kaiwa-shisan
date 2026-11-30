@@ -134,7 +134,7 @@ export function ScheduleScreen({ todo }: { todo?: boolean }) {
           items={[{ value: 'events', label: t('予定') }, { value: 'todo', label: <>{t('ToDo')}{openCount > 0 && <span className="n"> {openCount}</span>}</> }]}
           onChange={(value) => location.replace('#/schedule/' + value)} />
       )}
-      {todo ? <TodoView newHref="/todo/new" /> : <>
+      {todo ? <TodoView /> : <>
         <ScheduleView events={events} todos={feat.todo ? data.todos : undefined} newHref="/event/new" />
         <p className="muted small schedule-note">{t('「カレンダーへ」で、これからの予定をiPhoneなどのカレンダーに追加できます（.icsファイル）。')}</p>
       </>}
@@ -384,12 +384,12 @@ export function PersonTodos({ person }: { person: { id: ID; name: string; groupI
   return (
     <>
       <FoldHeader label={t('ToDo')} count={n} open={open} onToggle={() => setOpen(!open)} />
-      {open && <TodoView todos={mine} personId={person.id} hidePersonId={person.id} newHref={`/todo/new?person=${person.id}`} />}
+      {open && <TodoView todos={mine} personId={person.id} hidePersonId={person.id} />}
     </>
   );
 }
 
-function TodoView({ todos, personId, hidePersonId, newHref }: { todos?: Todo[]; personId?: ID; hidePersonId?: ID; newHref: string }) {
+function TodoView({ todos, personId, hidePersonId }: { todos?: Todo[]; personId?: ID; hidePersonId?: ID }) {
   const data = useData();
   const store = useStore();
   const all = todos ?? data.todos ?? [];
@@ -402,32 +402,45 @@ function TodoView({ todos, personId, hidePersonId, newHref }: { todos?: Todo[]; 
   const done = filtered.filter((todo) => todo.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
   const [doneOpen, setDoneOpen] = useFold('todo-done' + (personId ? '-p' : ''));
   const [draft, setDraft] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const add = async () => {
-    if (!draft.trim()) return;
-    await store.saveTodo({ text: draft, genre, personIds: personId ? [personId] : [] });
-    setDraft('');
+    if (!draft.trim() || adding) return;
+    setAdding(true);
+    try {
+      await store.saveTodo({ text: draft, genre, personIds: personId ? [personId] : [] });
+      setDraft('');
+    } catch {
+      toastError(t('保存できませんでした。もう一度お試しください'));
+    } finally {
+      setAdding(false);
+    }
   };
+  const genreOptions = [
+    { value: '', label: t('すべて') },
+    { value: 'none', label: t('ジャンルなし') },
+    ...genres.map((name) => ({ value: 'genre:' + name, label: name })),
+  ];
   return (
     <div className="todo">
-      <div className="todo-add">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }}
-          placeholder={t('ToDoを入力して追加')}
-          aria-label={t('ToDoを追加')}
-          enterKeyHint="done"
-        />
-        <button className="btn small" disabled={!draft.trim()} onClick={add}>{t('追加')}</button>
-      </div>
-      <div className="todo-more"><button className="link small-link" onClick={() => go(newHref)}>{t('＋ 開始日・期限や相手を付けて追加')}</button></div>
-      {genres.length > 0 && (
-        <ChoiceField label={t('ToDoのジャンル')} value={activeFilter} onChange={setFilter} options={[
-          { value: '', label: t('すべてのジャンル') },
-          { value: 'none', label: t('ジャンルなし') },
-          ...genres.map((name) => ({ value: 'genre:' + name, label: name })),
-        ]} />
-      )}
+      {detailsOpen ? <TodoEditor initialPerson={personId} initialText={draft} initialGenre={genre}
+        onFinish={(saved) => { if (saved) setDraft(''); setDetailsOpen(false); }} />
+        : <>
+          <div className="todo-add">
+            <input value={draft} onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }}
+              placeholder={t('ToDoを入力して追加')} aria-label={t('ToDoを追加')} enterKeyHint="done" />
+            <button className="btn small primary" disabled={!draft.trim() || adding} onClick={add}>{t('追加')}</button>
+          </div>
+          <button className="link small-link todo-more" type="button" onClick={() => setDetailsOpen(true)}>{t('詳細を付けて追加')}</button>
+        </>}
+      {genres.length > 0 && (genreOptions.length <= 5
+        ? <div className="chips todo-filters" role="group" aria-label={t('ToDoのジャンル')}>
+          {genreOptions.map(({ value, label }) => <button key={value} type="button" className={activeFilter === value ? 'chip small on' : 'chip small'}
+            aria-pressed={activeFilter === value} onClick={() => setFilter(value)}>{label}</button>)}
+        </div>
+        : <ChoiceField label={t('ToDoのジャンル')} value={activeFilter} onChange={setFilter} options={genreOptions} />)}
+      <div className="section-title">{t('未完了')} <span>{t('{n}件', { n: open.length })}</span></div>
       {open.length
         ? <div className="list">{open.map((x) => <TodoRow key={x.id} x={x} data={data} hidePersonId={hidePersonId} />)}</div>
         : <p className="muted small schedule-empty">{t('やることはありません')}</p>}
@@ -480,13 +493,15 @@ function TodoRow({ x, data, hidePersonId, mark }: { x: Todo; data: AppData; hide
   );
 }
 
-export function TodoEditor({ id, initialPerson }: { id?: ID; initialPerson?: ID }) {
+export function TodoEditor({ id, initialPerson, initialText = '', initialGenre = '', onFinish }: {
+  id?: ID; initialPerson?: ID; initialText?: string; initialGenre?: string; onFinish?: (saved: boolean) => void;
+}) {
   const store = useStore();
   const data = useData();
   const feat = useFeatures();
   const existing = id ? data.todos?.find((x) => x.id === id) : undefined;
-  const [text, setText] = useState(existing?.text ?? '');
-  const [genre, setGenre] = useState(existing?.genre ?? '');
+  const [text, setText] = useState(existing?.text ?? initialText);
+  const [genre, setGenre] = useState(existing?.genre ?? initialGenre);
   const genres = [...new Set([t('ルーティン業務'), ...(data.todos ?? []).flatMap((todo) => todo.genre ? [todo.genre] : [])])];
   const [start, setStart] = useState(existing?.start ?? '');
   const [due, setDue] = useState(existing?.due ?? '');
@@ -494,6 +509,7 @@ export function TodoEditor({ id, initialPerson }: { id?: ID; initialPerson?: ID 
   const [groupIds, setGroupIds] = useState<ID[]>(() => existing?.groupIds ?? []);
   const [newPeople, setNewPeople] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const didSave = useRef(false);
   const hints = sameNameHints(data.people, data.groups);
   const personOpts = data.people.map((p) => ({ id: p.id, name: p.name, reading: p.reading, rank: p.selectedAt ?? p.viewedAt ?? p.createdAt, hint: hints.get(p.id) }));
   const groupOpts = useMemo(() => {
@@ -514,12 +530,13 @@ export function TodoEditor({ id, initialPerson }: { id?: ID; initialPerson?: ID 
       </div>
     );
   }
-  const canSave = !!text.trim() && !saving;
+  const canSave = !!text.trim() && !saving && (!start || !due || start <= due);
   const persist = async () => {
     if (!canSave) return false;
     setSaving(true);
     try {
       await store.saveTodo({ text, genre, start: start || undefined, due: due || undefined, personIds, groupIds: feat.groups ? groupIds : existing?.groupIds, newPeople }, id);
+      didSave.current = true;
       return true;
     } catch {
       toast(t('保存できませんでした。もう一度お試しください'));
@@ -528,63 +545,73 @@ export function TodoEditor({ id, initialPerson }: { id?: ID; initialPerson?: ID 
     }
   };
   guardSave.current = persist;
-  const save = async () => { if (await persist()) back('/schedule/todo'); };
+  const leave = () => onFinish ? onFinish(didSave.current) : back('/schedule/todo');
+  const save = async () => { if (await persist()) leave(); };
   const remove = async () => {
     if (!existing || !confirm(t('このToDoを削除しますか？'))) return;
     await store.deleteTodos([existing.id]);
     back('/schedule/todo');
   };
   return (
-    <div className="screen editor">
-      <Header
+    <div className={onFinish ? 'panel form todo-inline-editor' : 'screen editor'}>
+      {onFinish ? <div className="entry-voice-heading">
+        <h2>{t('新しいToDo')}</h2>
+        <button type="button" className="link small-link" onClick={() => guard(leave)}>{t('閉じる')}</button>
+      </div> : <Header
         title={existing ? t('ToDoを編集') : t('新しいToDo')}
-        left={<button className="link" onClick={() => guard(() => back('/schedule/todo'))}>{t('キャンセル')}</button>}
+        left={<button className="link" onClick={() => guard(leave)}>{t('キャンセル')}</button>}
         right={<button className={`link strong ${canSave ? '' : 'dim'}`} aria-disabled={!canSave} onClick={save}>{saving ? t('保存中…') : t('保存')}</button>}
-      />
+      />}
       {sheet}
       <div className="form">
-        <textarea className="textarea" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('やること（例：Aさんにお店を送る）')} aria-label={t('やること')} ref={!existing ? autoFocusRef : undefined} />
-        <section className="field">
-          <label>{t('相手')}</label>
-          <ComboPicker
-            kind="person"
-            options={personOpts}
-            groups={feat.groups ? groupOpts : []}
-            selectedGroups={groupIds}
-            onGroupsChange={setGroupIds}
-            suggest={feat.recent}
-            allowSameName
-            selected={personIds}
-            newNames={newPeople}
-            onChange={(s, n) => { setPersonIds(s); setNewPeople(n); }}
-          />
-        </section>
-        <section className="field">
-          <label htmlFor="todoGenre">{t('ToDoのジャンル')}</label>
-          <input id="todoGenre" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder={t('なくてもOK')} />
-          <div className="chips">
-            {genres.map((name) => (
-              <button key={name} type="button" className={`chip small${genre === name ? ' on' : ''}`} aria-pressed={genre === name}
-                onClick={() => setGenre(genre === name ? '' : name)}>{name}</button>
-            ))}
+        <textarea className="textarea" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('やること（例：Aさんにお店を送る）')} aria-label={t('やること')} ref={!existing && !onFinish ? autoFocusRef : undefined} />
+        <details className="entry-details" open={!!(onFinish || existing?.start || existing?.due || existing?.genre || existing?.personIds.length || existing?.groupIds?.length)}>
+          <summary>{t('ジャンル・日付・相手')}</summary>
+          <div className="form">
+            <section className="field">
+              <label htmlFor="todoGenre">{t('ToDoのジャンル')}</label>
+              <input id="todoGenre" value={genre} onChange={(e) => setGenre(e.target.value)} placeholder={t('なくてもOK')} />
+              <div className="chips">
+                {genres.map((name) => (
+                  <button key={name} type="button" className={`chip small${genre === name ? ' on' : ''}`} aria-pressed={genre === name}
+                    onClick={() => setGenre(genre === name ? '' : name)}>{name}</button>
+                ))}
+              </div>
+            </section>
+            <section className="field row">
+              <label htmlFor="todoStart">{t('開始日')}</label>
+              <span className="time-range">
+                <input id="todoStart" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+                {start ? <button className="link small-link" onClick={() => setStart('')}>{t('開始日なしにする')}</button> : <span className="muted small">{t('なくてもOK')}</span>}
+              </span>
+            </section>
+            <section className="field row">
+              <label htmlFor="todoDue">{t('期限')}</label>
+              <span className="time-range">
+                <input id="todoDue" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+                {due ? <button className="link small-link" onClick={() => setDue('')}>{t('期限なしにする')}</button> : <span className="muted small">{t('なくてもOK')}</span>}
+              </span>
+            </section>
+            {start && due && start > due && <p className="ai-msg error">{t('開始日が期限より後になっています')}</p>}
+            {(start || due) && <p className="muted small">{t('開始日・期限の日に、予定のカレンダーとリストにも表示されます。')}</p>}
+            <section className="field">
+              <label>{t('相手')}</label>
+              <ComboPicker
+                kind="person"
+                options={personOpts}
+                groups={feat.groups ? groupOpts : []}
+                selectedGroups={groupIds}
+                onGroupsChange={setGroupIds}
+                suggest={feat.recent}
+                allowSameName
+                selected={personIds}
+                newNames={newPeople}
+                onChange={(s, n) => { setPersonIds(s); setNewPeople(n); }}
+              />
+            </section>
           </div>
-        </section>
-        <section className="field row">
-          <label htmlFor="todoStart">{t('開始日')}</label>
-          <span className="time-range">
-            <input id="todoStart" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-            {start ? <button className="link small-link" onClick={() => setStart('')}>{t('開始日なしにする')}</button> : <span className="muted small">{t('なくてもOK')}</span>}
-          </span>
-        </section>
-        <section className="field row">
-          <label htmlFor="todoDue">{t('期限')}</label>
-          <span className="time-range">
-            <input id="todoDue" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-            {due ? <button className="link small-link" onClick={() => setDue('')}>{t('期限なしにする')}</button> : <span className="muted small">{t('なくてもOK')}</span>}
-          </span>
-        </section>
-        {start && due && start > due && <p className="ai-msg error">{t('開始日が期限より後になっています')}</p>}
-        {(start || due) && <p className="muted small">{t('開始日・期限の日に、予定のカレンダーとリストにも表示されます。')}</p>}
+        </details>
+        {onFinish && <button className="btn primary" type="button" disabled={!canSave} onClick={save}>{saving ? t('保存中…') : t('ToDoを追加')}</button>}
         {existing && (
           <button className="btn block" onClick={() => store.setTodoDone(existing.id, !existing.done)}>{existing.done ? t('未完了に戻す') : t('✓ 完了にする')}</button>
         )}

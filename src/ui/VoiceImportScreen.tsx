@@ -3,23 +3,14 @@ import { maxVoiceBytes, runVoiceQueue, saveVoiceSchedule, voiceProgress, voicePr
 import { isVoiceFile, voiceFileAccept } from '../core/voiceFile';
 import { repeatingTranscript } from '../core/voiceQuality';
 import { newId, today } from '../core/types';
-import type { VoiceFailure, VoiceJob, VoiceLanguage, VoiceSchedule } from '../core/voiceTypes';
+import type { VoiceJob, VoiceLanguage, VoiceSchedule } from '../core/voiceTypes';
 import { currentLang, t } from '../i18n';
 import { ChoiceField } from './ChoiceField';
 import { Header } from './components';
 import { useVoiceJobs } from './voiceJobs';
 import { back, useData, usePref, useStore } from './hooks';
 import { toast } from './interact';
-
-const failures: Record<VoiceFailure, string> = {
-  audio: 'この録音を読み込めません。M4A・MP3・WAVなどの音声ファイルを選んでください。',
-  duration: '10分を超える録音は、短く分けてから追加してください。',
-  model: '文字起こしモデルを準備できませんでした。通信やブラウザの空き容量を確認してください。',
-  recognition: '文字起こしに失敗しました。短く分けるか、もう一度お試しください。',
-  empty: '音声から文章を見つけられませんでした。',
-  save: '話題に保存できませんでした。内容を確認して保存してください。',
-  quality: '言語が合わないか、同じ文の繰り返しが多いため文字起こしを止めました。録音の言語を確認して再試行してください。',
-};
+import { voiceFailures, voiceStatus } from './voiceMessages';
 
 export default function VoiceImportScreen({ embedded = false }: { embedded?: boolean }) {
   const store = useStore();
@@ -157,10 +148,8 @@ function VoiceItem({ job, people, progress, busy, onRetry }: {
 
   return <article className="form voice-item">
     <h3>{job.title || t('録音')}</h3>
-    {phase && <p className="muted small" role="status">{phase === 'model' && progress?.percent !== undefined
-      ? t('文字起こしモデルを取得中（{n}%）', { n: progress.percent })
-      : t(phase === 'model' ? '文字起こしモデルを準備中…' : phase === 'decoding' ? '音声を読み込み中…' : '文字起こし中…')}</p>}
-    {!phase && job.failure && <p className="ai-msg error" role="alert">{t(failures[job.failure])}</p>}
+    {progress && <p className="muted small" role="status">{voiceStatus(progress)}</p>}
+    {!phase && job.failure && <p className="ai-msg error" role="alert">{t(voiceFailures[job.failure])}</p>}
     {!phase && !job.failure && job.audio && <p className="muted small">{t('待機中')}</p>}
     {job.transcript && <>
       <label className="field">{t('タイトル')}<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>

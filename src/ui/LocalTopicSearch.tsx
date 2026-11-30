@@ -3,6 +3,8 @@ import type { LocalTopicSearchRequest, LocalTopicSearchUpdate, TopicSearchCount,
 import { entryPreview, type AppData } from '../core/types';
 import { t } from '../i18n';
 import { go, usePref } from './hooks';
+import { DEFAULT_TOPIC_SEARCH_FIT, topicSearchFit } from '../core/localTopicSearch';
+import { TopicFitSlider } from './TopicFitSlider';
 import { ConsultChoices } from './ConsultChoices';
 import { copyText } from './interact';
 import { useFeatures } from './features';
@@ -18,7 +20,8 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
   const query = conversation.trim().slice(-600);
   const [mode, setMode] = usePref<TopicSearchMode>('consult:search-mode', 'natural');
   const [count, setCount] = usePref<TopicSearchCount>('consult:search-count', '3');
-  const searchKey = JSON.stringify([query, mode, count]);
+  const [fit, setFit] = usePref('consult:search-fit', String(DEFAULT_TOPIC_SEARCH_FIT));
+  const searchKey = JSON.stringify([query, mode, count, fit]);
   const [lastSearch, setLastSearch] = useState('');
   const [update, setUpdate] = useState<LocalTopicSearchUpdate | null>(null);
   const worker = useRef<Worker | null>(null);
@@ -44,9 +47,9 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
     const documents = data.entries.flatMap((entry) => {
       if (mode === 'share' && entry.speaker?.kind === 'person') return [];
       const tagNames = entry.topics.map(({ topicId }) => tags.get(topicId)).filter(Boolean).join('、');
-      const text = [entry.title?.slice(0, 120), tagNames.slice(0, 120), entry.text.slice(0, 480), entry.memo?.slice(0, 180)]
-        .filter(Boolean).join('\n').trim();
-      return text ? [{ id: entry.id, text }] : [];
+      const text = [entry.title?.slice(0, 120), tagNames.slice(0, 120), entry.text.slice(0, 480)].filter(Boolean).join('\n').trim();
+      const memo = entry.memo?.trim().slice(0, 600) || undefined;
+      return text || memo ? [{ id: entry.id, text: text || memo!, memo }] : [];
     });
     if (!documents.length) {
       setUpdate({ phase: 'done', ids: [] });
@@ -67,7 +70,7 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
           setUpdate({ phase: 'error', reason: 'model' });
         };
       }
-      const request: LocalTopicSearchRequest = { query, documents, mode, count };
+      const request: LocalTopicSearchRequest = { query, documents, mode, count, fit: topicSearchFit(fit) };
       worker.current.postMessage(request);
     } catch {
       cancel();
@@ -80,6 +83,7 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
       <p className="muted small">
         {t('日本語の会話に近い話題を端末内で探します。初回は検索用データを約60〜75MBダウンロードします。')}
       </p>
+      <TopicFitSlider value={fit} onChange={setFit} disabled={busy} />
       <ConsultChoices search mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
       <div className="consult-actions">
         <button className="btn small" type="button" onClick={search} disabled={busy || !query || !data.entries.length}>{t('話題を探す')}</button>

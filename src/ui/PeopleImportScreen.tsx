@@ -1,3 +1,4 @@
+import { LineImportHelp } from './LineImportHelp';
 import { useMemo, useState } from 'react';
 import { parseLine } from '../core/importers';
 import { normalize } from '../core/search';
@@ -68,12 +69,13 @@ export default function PeopleImportScreen() {
         onChange={(next) => { setSource(next); setSelected([]); setError(''); }} />
       <section className="panel form">
         {source === 'line' ? <>
+          <p className="muted small">{t('LINEで書き出した .txt ファイルから、参加者の名前を取り込めます。')}</p>
+          <LineImportHelp peopleOnly />
           <label className="field">
             {t('LINEのトーク履歴ファイルを選ぶ')}
             <input type="file" accept=".txt,text/plain" multiple disabled={busy}
               onChange={(event) => { void read(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
           </label>
-          <p className="muted small">{t('LINEのトーク画面から「トーク履歴を送信」で書き出したファイルを選びます。')}</p>
         </> : <label className="field">
           {t('名前を改行か読点で区切って貼り付け')}
           <textarea className="textarea" rows={5} disabled={busy} value={namesInput} onChange={(event) => {
