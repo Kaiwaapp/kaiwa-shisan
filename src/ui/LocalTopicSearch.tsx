@@ -2,20 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import type { LocalTopicSearchRequest, LocalTopicSearchUpdate } from '../core/localTopicSearch';
 import { entryPreview, type AppData } from '../core/types';
 import { t } from '../i18n';
-import { go, usePref } from './hooks';
+import { go } from './hooks';
 import { copyText } from './interact';
+import { useFeatures } from './features';
 
-const QUERY_LIMIT = 600;
-
-export function LocalTopicSearch({ data }: { data: AppData }) {
-  const [open, setOpen] = usePref<'open' | 'closed'>('import:reply:local-search', 'closed');
-  const [query, setQuery] = useState('');
+export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingDisabled }: {
+  data: AppData;
+  conversation: string;
+  topicId: string | null;
+  onPick: (id: string | null) => void;
+  pickingDisabled: boolean;
+}) {
+  const { copy } = useFeatures();
+  const query = conversation.trim().slice(-600);
+  const [searchedQuery, setSearchedQuery] = useState('');
   const [update, setUpdate] = useState<LocalTopicSearchUpdate | null>(null);
   const worker = useRef<Worker | null>(null);
   useEffect(() => () => worker.current?.terminate(), []);
 
   const busy = update?.phase === 'loading' || update?.phase === 'indexing';
-  const candidates = update?.phase === 'done' ? update.ids.flatMap((id) => {
+  const match = searchedQuery === query ? update : null;
+  const candidates = match?.phase === 'done' ? match.ids.flatMap((id) => {
     const entry = data.entries.find((entry) => entry.id === id);
     return entry ? [entry] : [];
   }) : [];
@@ -27,7 +34,8 @@ export function LocalTopicSearch({ data }: { data: AppData }) {
   };
 
   const search = () => {
-    if (busy || !query.trim() || !data.entries.length) return;
+    if (busy || !query || !data.entries.length) return;
+    setSearchedQuery(query);
     const tags = new Map(data.topics.map(({ id, name }) => [id, name]));
     const documents = data.entries.flatMap((entry) => {
       const tagNames = entry.topics.map(({ topicId }) => tags.get(topicId)).filter(Boolean).join('、');
@@ -54,7 +62,7 @@ export function LocalTopicSearch({ data }: { data: AppData }) {
           setUpdate({ phase: 'error', reason: 'model' });
         };
       }
-      const request: LocalTopicSearchRequest = { query: query.trim(), documents };
+      const request: LocalTopicSearchRequest = { query, documents };
       worker.current.postMessage(request);
     } catch {
       cancel();
@@ -63,49 +71,47 @@ export function LocalTopicSearch({ data }: { data: AppData }) {
   };
 
   return (
-    <details className="howto local-topic-search" open={open === 'open'}
-      onToggle={(event) => setOpen(event.currentTarget.open ? 'open' : 'closed')}>
-      <summary>{t('端末内で話題を探す（試作）')}</summary>
-      <form className="form local-topic-form" onSubmit={(event) => { event.preventDefault(); search(); }}>
-        <p className="muted small">
-          {t('日本語のやり取りから、意味が近い話題を探します。会話と話題は端末の中で処理します。初回は検索用データを約60〜75MBダウンロードします。')}
-        </p>
-        <label className="field">
-          {t('相手のメッセージや会話の一部')}
-          <textarea className="textarea" rows={3} value={query} maxLength={QUERY_LIMIT} disabled={busy}
-            placeholder={t('例：休みの日は、ひとりでどんなことをしますか？')}
-            onChange={(event) => { setQuery(event.target.value); setUpdate(null); }} />
-        </label>
-        <div className="local-topic-actions">
-          <button className="btn small" type="submit" disabled={busy || !query.trim() || !data.entries.length}>{t('話題を探す')}</button>
-          {busy && <button className="link small-link" type="button" onClick={cancel}>{t('検索を中止')}</button>}
-        </div>
-        <div className="muted small" role="status">
-          {!data.entries.length && t('検索できる保存済みの話題はまだありません。')}
-          {update?.phase === 'loading' && t('検索の準備中… 初回は時間がかかることがあります。')}
-          {update?.phase === 'indexing' && t('話題を読み取り中（{done}/{total}件）', { done: update.done, total: update.total })}
-          {update?.phase === 'done' && (candidates.length
-            ? t('近い話題が{n}件見つかりました。', { n: candidates.length })
-            : t('近い話題は見つかりませんでした。'))}
-        </div>
-        {update?.phase === 'error' && <p className="ai-msg error" role="alert">{update.reason === 'model'
-          ? t('検索を準備できませんでした。通信を確認して再試行してください。続く場合はブラウザが対応していない可能性があります。')
-          : t('話題を検索できませんでした。もう一度お試しください。')}</p>}
-        {candidates.length > 0 && <ul className="rows local-topic-results">
-          {candidates.map((entry) => {
-            const { head, rest } = entryPreview(entry);
-            return <li key={entry.id}>
-              <button className="link" type="button" onClick={() => go('/edit/' + encodeURIComponent(entry.id))}>
-                <strong>{head || t('（本文なし）')}</strong>
-                {rest && <span className="muted small">{rest}</span>}
+    <section className="panel form consult-panel local-topic-search">
+      <h2>{t('保存済みの話題')}</h2>
+      <p className="muted small">
+        {t('日本語の会話に近い話題を端末内で探します。初回は検索用データを約60〜75MBダウンロードします。')}
+      </p>
+      <div className="consult-actions">
+        <button className="btn small" type="button" onClick={search} disabled={busy || !query || !data.entries.length}>{t('話題を探す')}</button>
+        {busy && <button className="link small-link" type="button" onClick={cancel}>{t('検索を中止')}</button>}
+      </div>
+      <div className="muted small" role="status">
+        {!data.entries.length && t('検索できる保存済みの話題はまだありません。')}
+        {update?.phase === 'loading' && t('検索の準備中… 初回は時間がかかることがあります。')}
+        {update?.phase === 'indexing' && t('話題を読み取り中（{done}/{total}件）', { done: update.done, total: update.total })}
+        {match?.phase === 'done' && (candidates.length
+          ? t('近い話題が{n}件見つかりました。', { n: candidates.length })
+          : t('近い話題は見つかりませんでした。'))}
+      </div>
+      {match?.phase === 'error' && <p className="ai-msg error" role="alert">{match.reason === 'model'
+        ? t('検索を準備できませんでした。通信を確認して再試行してください。続く場合はブラウザが対応していない可能性があります。')
+        : t('話題を検索できませんでした。もう一度お試しください。')}</p>}
+      {candidates.length > 0 && <ul className="rows local-topic-results">
+        {candidates.map((entry) => {
+          const { head, rest } = entryPreview(entry);
+          return <li key={entry.id}>
+            <button className="link" type="button" onClick={() => go('/edit/' + encodeURIComponent(entry.id))}>
+              <strong>{head || t('（本文なし）')}</strong>
+              {rest && <span className="muted small">{rest}</span>}
+            </button>
+            <div className="consult-actions">
+              <button className={topicId === entry.id ? 'btn small primary' : 'btn small'}
+                type="button" disabled={pickingDisabled} aria-pressed={topicId === entry.id}
+                onClick={() => onPick(topicId === entry.id ? null : entry.id)}>
+                {topicId === entry.id ? t('返信の参考に選択中') : t('返信の参考にする')}
               </button>
-              {entry.text.trim() && <button className="btn small" type="button" onClick={(event) => copyText(entry.text, event.currentTarget)}>
+              {copy && entry.text.trim() && <button className="btn small" type="button" onClick={(event) => copyText(entry.text, event.currentTarget)}>
                 {t('本文をコピー')}
               </button>}
-            </li>;
-          })}
-        </ul>}
-      </form>
-    </details>
+            </div>
+          </li>;
+        })}
+      </ul>}
+    </section>
   );
 }

@@ -24,6 +24,7 @@ export interface Features {
   /** 設定の「他のアプリから取り込む」 */
   import: boolean;
   replyShortcut: boolean;
+  consultTab: boolean;
   replyDemo: boolean;
   calendarHistory: boolean;
   pressHint: boolean;
@@ -51,7 +52,7 @@ export interface Features {
   noAds: boolean;
 }
 
-export const FEATURE_KEYS = ['folders', 'favorites', 'groups', 'recent', 'title', 'memo', 'copy', 'images', 'import', 'profile', 'relations', 'confirmDiscard', 'presetHint', 'schedule', 'scheduleToday', 'todo'] as const;
+export const FEATURE_KEYS = ['folders', 'favorites', 'groups', 'recent', 'title', 'memo', 'copy', 'images', 'import', 'profile', 'relations', 'confirmDiscard', 'presetHint', 'schedule', 'scheduleToday', 'todo', 'consultTab'] as const;
 
 /** 設定 > 機能とカスタマイズ の並び。機能のグループごとに折りたためる。新しい設定は当てはまるグループに足す */
 export const FEATURE_GROUPS: { key: string; title: string; items: (keyof Features)[] }[] = [
@@ -59,7 +60,7 @@ export const FEATURE_GROUPS: { key: string; title: string; items: (keyof Feature
   { key: 'person', title: '人', items: ['readingPerson', 'relations', 'groups', 'profile'] },
   { key: 'topic', title: 'タグ', items: ['readingTopic', 'presetHint'] },
   { key: 'schedule', title: '予定', items: ['schedule', 'scheduleToday', 'todo', 'calendarHistory'] },
-  { key: 'common', title: '全体', items: ['folders', 'favorites', 'import', 'confirmDiscard', 'pressHint'] },
+  { key: 'common', title: '全体', items: ['folders', 'favorites', 'consultTab', 'import', 'confirmDiscard', 'pressHint'] },
 ];
 
 /** 設定画面に出す名前と説明(表示時に t() を通す) */
@@ -74,6 +75,7 @@ export const FEATURE_LABELS: Record<keyof Features, { label: string; note: strin
   copy: { label: 'コピーボタン', note: '一覧と話題を開いた画面のコピーボタン' },
   images: { label: '画像の添付', note: '話題に写真やスクショを添付する機能' },
   replyShortcut: { label: 'AI返信サポート', note: '話題一覧に、チャットAIへの返信相談や保存を始めるボタンを表示する' },
+  consultTab: { label: '相談タブ', note: '下のメニューに、アプリ内で話題を探したり返信を考えたりする「相談」を表示する' },
   replyDemo: { label: 'AIチャットのお試し小窓', note: '話題の記録画面にAIチャットのお試しボタンを表示する' },
   calendarHistory: { label: 'カレンダーに話題の履歴を表示', note: 'カレンダーの日付を選ぶと、その日に話した記録を表示する' },
   pressHint: { label: '長押し操作の案内', note: 'まだ確認していない場合、一覧に長押し操作の案内を表示する' },
@@ -92,7 +94,7 @@ export const FEATURE_LABELS: Record<keyof Features, { label: string; note: strin
 };
 
 const KEY = 'kaiwa-shisan:features';
-export const DEFAULT_FEATURES: Features = { folders: false, favorites: true, groups: true, recent: true, entryReadingFields: true, title: true, memo: true, copy: true, images: true, import: true, replyShortcut: true, replyDemo: true, calendarHistory: true, pressHint: true, profile: true, relations: true, confirmDiscard: true, stayAfterSave: false, readingPerson: false, readingTopic: false, presetHint: true, schedule: true, scheduleToday: true, todo: true, noAds: false };
+export const DEFAULT_FEATURES: Features = { folders: false, favorites: true, groups: true, recent: true, entryReadingFields: true, title: true, memo: true, copy: true, images: true, import: true, replyShortcut: true, consultTab: true, replyDemo: true, calendarHistory: true, pressHint: true, profile: true, relations: true, confirmDiscard: true, stayAfterSave: false, readingPerson: false, readingTopic: false, presetHint: true, schedule: true, scheduleToday: true, todo: true, noAds: false };
 
 const load = (): Features => {
   try {
