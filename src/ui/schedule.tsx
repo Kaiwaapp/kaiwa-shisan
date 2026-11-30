@@ -7,6 +7,7 @@ import { entryHasPerson, today, type AppData, type EventAlarm, type ID, type Sch
 import { addDays, eventsOf, sortEvents, splitByDate, toIcs } from '../core/schedule';
 import { back, go, useData, usePref, useStore } from './hooks';
 import { openTodos, todoMarks, todosOf, type TodoMark } from '../core/schedule';
+import { ChoiceField } from './ChoiceField';
 import { ComboPicker, EntryList, Header, sameNameHints } from './components';
 import { FoldHeader, useFold } from './folders';
 import { useFeatures } from './features';
@@ -421,14 +422,11 @@ function TodoView({ todos, personId, hidePersonId, newHref }: { todos?: Todo[]; 
       </div>
       <div className="todo-more"><button className="link small-link" onClick={() => go(newHref)}>{t('＋ 開始日・期限や相手を付けて追加')}</button></div>
       {genres.length > 0 && (
-        <label className="field">
-          {t('ToDoのジャンル')}
-          <select className="select block" value={activeFilter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">{t('すべてのジャンル')}</option>
-            <option value="none">{t('ジャンルなし')}</option>
-            {genres.map((name) => <option key={name} value={'genre:' + name}>{name}</option>)}
-          </select>
-        </label>
+        <ChoiceField label={t('ToDoのジャンル')} value={activeFilter} onChange={setFilter} options={[
+          { value: '', label: t('すべてのジャンル') },
+          { value: 'none', label: t('ジャンルなし') },
+          ...genres.map((name) => ({ value: 'genre:' + name, label: name })),
+        ]} />
       )}
       {open.length
         ? <div className="list">{open.map((x) => <TodoRow key={x.id} x={x} data={data} hidePersonId={hidePersonId} />)}</div>
@@ -716,12 +714,9 @@ export function EventEditor({ id, initialPerson, initialGroup, initialDate }: { 
           <label htmlFor="evMemo">{t('話したいこと・メモ')}</label>
           <textarea id="evMemo" className="textarea" rows={4} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t('この日に話したいことなど')} />
         </section>
-        <section className="field row">
-          <label htmlFor="evAlarm">{t('通知')}</label>
-          <select id="evAlarm" className="select" value={alarm} onChange={(e) => setAlarm(e.target.value as EventAlarm | '')}>
-            {ALARMS.filter((a) => time || a.v !== '1h').map((a) => <option key={a.v} value={a.v}>{t(!time && a.allDay ? a.allDay : a.label)}</option>)}
-          </select>
-        </section>
+        <ChoiceField label={t('通知')} value={alarm} onChange={setAlarm}
+          options={ALARMS.filter(({ v }) => time || v !== '1h')
+            .map(({ v, label, allDay }) => ({ value: v, label: t(!time && allDay ? allDay : label) }))} />
         <p className="muted small">{t('通知はカレンダーに追加したときに、カレンダーアプリから届きます。')}</p>
         {existing && (
           <CalendarExport events={[existing]} data={data} label={t('📅 カレンダーに追加（.ics）')} className="btn block" name="kaiwa-event.ics" />

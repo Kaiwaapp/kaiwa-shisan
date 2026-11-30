@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react
 import { autoFocusRef, focusNoScroll } from './focus';
 import { today, type EntryImage, type EntrySpeaker, type ID } from '../core/types';
 import { back, go, useData, useStore } from './hooks';
+import { ChoiceField } from './ChoiceField';
 import { ComboPicker, FavButton, FavToggle, Header, sameNameHints } from './components';
 import { copyText, Sheet, toast } from './interact';
 import type { ImportDraft } from '../core/importers';
@@ -366,16 +367,13 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
         <details className="entry-details" open={recordDetailsOpen} onToggle={(e) => setRecordDetailsOpen(e.currentTarget.open)}>
           <summary>{t('記録の詳細')} <span className="muted small">{t('話した人：{name}', { name: speakerName })}</span></summary>
           <div className="form">
-            <section className="field">
-              <label htmlFor="entrySpeaker">{t('話した人')}</label>
-              <select id="entrySpeaker" className="select" value={speaker?.kind === 'self' ? 'self' : speaker?.id ?? ''}
-                onChange={(e) => setSpeaker(e.target.value === 'self' ? { kind: 'self' }
-                  : e.target.value ? { kind: 'person', id: e.target.value } : null)}>
-                <option value="">{t('未設定')}</option>
-                <option value="self">{t('自分')}</option>
-                {data.people.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </section>
+            <ChoiceField label={t('話した人')} value={speaker?.kind === 'self' ? 'self' : speaker?.id ?? ''}
+              onChange={(value) => setSpeaker(value === 'self' ? { kind: 'self' } : value ? { kind: 'person', id: value } : null)}
+              options={[
+                { value: '', label: t('未設定') },
+                { value: 'self', label: t('自分') },
+                ...data.people.map(({ id, name }) => ({ value: id, label: name })),
+              ]} />
             <section className="field row">
               <label htmlFor="talkedOn">{t('最初に話した日')}</label>
               <input id="talkedOn" type="date" value={talkedOn} onChange={(e) => setTalkedOn(e.target.value || today())} />

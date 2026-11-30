@@ -109,6 +109,8 @@ const en: Record<string, string> = {
   "端末内で返信案を作る": "Generate replies on device",
   "返信案 {n}": "Reply {n}",
   '相談': 'Consult',
+  '未選択': 'None selected',
+  '選択肢を検索': 'Search options',
   '相談の表示': 'Consultation views',
   '探す方向性': 'Search focus',
   '会話に近い': 'Similar',
