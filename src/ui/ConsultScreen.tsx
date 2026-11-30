@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply } from '../core/ai';
-import { makeConsultReplies, promptOnDevice, type REPLY_MODES } from '../core/deviceReplies';
+import { makeConsultReplies, promptOnDevice, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
+import { loadReplyStyle } from '../core/replyStyle';
 import type { ImportDraft } from '../core/importers';
 import { entryLabel, newId, today } from '../core/types';
 import { t } from '../i18n';
@@ -9,7 +10,7 @@ import { AiProviderPicker, useAiProvider } from './AiProvider';
 import { Header } from './components';
 import { useFeatures } from './features';
 import { go, useData, usePref } from './hooks';
-import { copyText } from './interact';
+import { copyText, toastError } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
 import { SegmentedControl } from './SegmentedControl';
 import './consult.css';
@@ -21,6 +22,11 @@ export interface Consultation {
   suggestions?: ImportDraft[];
   selected?: ImportDraft;
 }
+
+const PURPOSES: Record<keyof typeof REPLY_PURPOSES, string> = {
+  none: '指定なし', continue: '会話を続ける', connect: '距離を縮める', invite: '誘う',
+  plan: '日程を決める', feelings: '気持ちを伝える', decline: 'やんわり断る', apologize: '謝る', thank: 'お礼を伝える',
+};
 
 export default function ConsultScreen({ consultation, setConsultation, onOpenReply }: {
   consultation: Consultation;
@@ -35,14 +41,17 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const { provider, choose, deviceReady } = useAiProvider();
   const [guidance, setGuidance] = useState('');
   const [mode, setMode] = usePref<keyof typeof REPLY_MODES>('consult:reply-mode', 'natural');
+  const [purpose, setPurpose] = usePref<keyof typeof REPLY_PURPOSES>('consult:reply-purpose', 'none');
   const [count, setCount] = usePref<'1' | '3' | '5'>('consult:reply-count', '3');
   const [situation, setSituation] = usePref<'on' | 'off'>('consult:include-situation', 'off');
   const [newTags, setNewTags] = usePref<'on' | 'off'>('consult:allow-new-tags', 'off');
   const request = useRef<AbortController | null>(null);
+  const conversationInput = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const { conversation, reply, topicId, suggestions = [], selected } = consultation;
   const topic = data.entries.find((entry) => entry.id === topicId);
   const ready = ai.enabled && !!ai.apiKey.trim();
+  const canGenerate = provider === 'device' ? deviceReady === true : ready;
 
   const generate = async (device: boolean) => {
     if (request.current || !(device ? deviceReady : ready) || !conversation.trim()) return;
@@ -54,7 +63,8 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
       const reference = topic && { title: topic.title ?? '', text: topic.text };
       const limit = count === '5' ? 5 : count === '1' ? 1 : 3;
       const drafts = await makeConsultReplies({ conversation: conversation.trim(), guidance: guidance.trim(), topic: reference,
-        knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on', mode, limit },
+        knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on',
+        mode, limit, purpose, style: loadReplyStyle() },
       (prompt, schema) => device ? promptOnDevice(prompt, controller.signal, schema) : draftConsultReply(ai.apiKey, prompt, schema, controller.signal));
       if (controller.signal.aborted) return;
       setConsultation((draft) => ({ ...draft, suggestions: drafts, selected: drafts[0], reply: drafts[0].text }));
@@ -63,6 +73,27 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
+    }
+  };
+
+  const changeConversation = (value: string) => {
+    setError('');
+    setConsultation({ conversation: value, topicId: null, reply: null });
+  };
+
+  const pasteConversation = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const input = conversationInput.current;
+      if (!input || input.disabled) return;
+      if (!text.trim()) {
+        toastError(t('コピーした文章がありません。'));
+        return;
+      }
+      const value = input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd);
+      changeConversation(value.slice(0, input.maxLength));
+    } catch {
+      toastError(t('貼り付けできませんでした。入力欄を長押しして貼り付けてください。'));
     }
   };
 
@@ -80,18 +111,32 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
       <div className="form">
         <label className="field">
           {t('相手のメッセージや相談したいこと')}
-          <textarea className="textarea consult-text" rows={4} value={conversation} maxLength={4000} disabled={busy}
+          <textarea ref={conversationInput} className="textarea consult-text" rows={4} value={conversation} maxLength={4000} disabled={busy}
             placeholder={t('例：休みの日は、ひとりでどんなことをしますか？')}
-            onChange={(event) => {
-              setError('');
-              setConsultation({ conversation: event.target.value, topicId: null, reply: null });
+            onChange={(event) => changeConversation(event.target.value)}
+            onKeyDown={(event) => {
+              if (!canGenerate || event.repeat || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              void generate(provider === 'device');
             }} />
         </label>
+        <div className="consult-actions">
+          <button className="link small-link" type="button" disabled={busy} onClick={pasteConversation}>{t('コピーした文章を貼り付け')}</button>
+          {canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
+        </div>
         <LocalTopicSearch data={data} conversation={conversation} topicId={topicId} pickingDisabled={busy}
           onPick={(id) => setConsultation((draft) => ({ ...draft, topicId: id }))} />
         <section className="panel form consult-panel">
           <h2>{t('返信を考える')}</h2>
           <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+          <label className="field">
+            {t('返信の目的')}
+            <select className="select" value={purpose} disabled={busy}
+              onChange={(event) => setPurpose(event.target.value as keyof typeof REPLY_PURPOSES)}>
+              {(Object.keys(PURPOSES) as (keyof typeof PURPOSES)[]).map((key) =>
+                <option key={key} value={key}>{t(PURPOSES[key])}</option>)}
+            </select>
+          </label>
           <span className="muted small">{t('返信のモード')}</span>
           <SegmentedControl wide label={t('返信のモード')} value={mode} onChange={setMode} disabled={busy} items={[
             { value: 'natural', label: t('自然') },
@@ -119,6 +164,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
               onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
           <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
               onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
+          <button className="link small-link" type="button" disabled={busy} onClick={() => go('/settings/reply-style')}>{t('自分の文体')}</button>
           {provider === 'device' && (deviceReady ? <>
             <p className="muted small">{t('端末内で返信案を作れます。初回はブラウザがAIモデルを準備します。')}</p>
             <div className="consult-actions"><button type="button" className="btn small primary"

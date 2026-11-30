@@ -50,6 +50,20 @@ describe('settings backups', () => {
     expect(target.getItem('kaiwa-shisan:profile-fields')).toBe('[{"id":"job"},{"id":"f_local","label":"好きなお店","hidden":true}]');
   });
 
+  it('backs up a reply goal and writing style, then clears them on reset', () => {
+    const source = storage();
+    const style = { enabled: false, examples: ['Sounds good!'], notes: 'Keep it short' };
+    source.setItem('kaiwa-shisan:reply-style', JSON.stringify(style));
+    source.setItem('kaiwa-shisan:pref:consult:reply-purpose', 'decline');
+    const target = storage();
+    applySettings(target, readSettingsBackup(makeSettingsBackup(source)), [], []);
+    expect(JSON.parse(target.getItem('kaiwa-shisan:reply-style')!)).toEqual(style);
+    expect(target.getItem('kaiwa-shisan:pref:consult:reply-purpose')).toBe('decline');
+    applySettings(target, {}, [], []);
+    expect(target.getItem('kaiwa-shisan:reply-style')).toBeNull();
+    expect(target.getItem('kaiwa-shisan:pref:consult:reply-purpose')).toBeNull();
+  });
+
   it('rejects unrelated JSON, unsupported versions, and invalid definitions', () => {
     expect(() => readSettingsBackup('{"entries":[]}')).toThrow();
     expect(() => readSettingsBackup('{"format":"kaiwa-shisan-settings","version":2,"settings":{}}')).toThrow();
