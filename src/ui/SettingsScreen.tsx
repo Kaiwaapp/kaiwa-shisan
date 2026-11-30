@@ -3,6 +3,7 @@ import { diffSince, readBackup, type BackupKind, type ParsedBackup } from '../co
 import { back, go, useData, useRoute, useStore } from './hooks';
 import { ChoiceField } from './ChoiceField';
 import { Header } from './components';
+import { useVoiceJobs } from './voiceJobs';
 import { exportBackup, getLastBackup, getManifest, shareOrDownload } from './backupUi';
 import { useAiSettings } from './AiTools';
 import { FEATURE_GROUPS, FEATURE_LABELS, setFeature, useFeatures } from './features';
@@ -231,6 +232,7 @@ export function PreferencesBackupScreen() {
 
 export function DeleteDataScreen() {
   const data = useData();
+  const { jobs } = useVoiceJobs();
   const store = useStore();
   const deleting = useRef(false);
   const [status, setStatus] = useState<'idle' | 'deleting' | 'done' | 'error'>('idle');
@@ -243,11 +245,12 @@ export function DeleteDataScreen() {
     ['グループ', data.groups.length],
     ['予定', data.events?.length ?? 0],
     ['ToDo', data.todos?.length ?? 0],
+    ['取り込み待ちの録音・文字起こし', jobs.length],
   ] as const;
   const total = counts.reduce((sum, [, count]) => sum + count, 0);
 
   const remove = async () => {
-    if (deleting.current || !total || !confirm(t('ゴミ箱にあるものも含め、{n}件の記録と添付画像を完全に削除します。この操作は取り消せません。削除しますか？', { n: total }))) return;
+    if (deleting.current || !total || !confirm(t('ゴミ箱にあるものも含め、{n}件の記録、取り込み中の録音、添付画像を完全に削除します。この操作は取り消せません。削除しますか？', { n: total }))) return;
     deleting.current = true;
     setStatus('deleting');
     try {
@@ -262,7 +265,7 @@ export function DeleteDataScreen() {
 
   return (
     <SettingsSub title={t('データの一括削除')}>
-      <p className="muted">{t('この端末に保存した記録と添付画像をすべて削除します。必要なデータは先にバックアップしてください。')}</p>
+      <p className="muted">{t('この端末に保存した記録、取り込み中の録音、添付画像をすべて削除します。必要なデータは先にバックアップしてください。')}</p>
       <ul className="rows">
         {counts.map(([label, count]) => (
           <li className="row-item" key={label}>

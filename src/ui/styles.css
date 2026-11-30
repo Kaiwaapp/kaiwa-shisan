@@ -828,3 +828,8 @@ html.kb-open .ad-banner { display: none; }
 .thread-message[aria-current="true"] .thread-bubble { border-color: var(--accent); }
 .thread-bubble strong { display: block; margin-bottom: 2px; }
 .thread-open { margin-inline: 4px; }
+
+.name-import-link { display: block; margin-block: 12px; }
+.voice-item { border-top: 1px solid var(--line); padding-block: 10px; min-width: 0; }
+.voice-item h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.voice-item-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; }

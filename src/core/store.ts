@@ -5,6 +5,7 @@ import { applyIncremental, mergeData, type ParsedBackup } from './backup';
 import { entryHasPerson, newId, type AppData, type Entry, type EntryImage, type EntrySpeaker, type Folder, type FolderScope, type Group, type ID, type Person, type ScheduleEvent, type Todo, type Topic, mergeProfiles } from './types';
 import { normalize, reorderValues } from './search';
 import { buildSamples } from './samples';
+import type { VoiceJob } from './voiceTypes';
 
 type Listener = () => void;
 
@@ -1023,6 +1024,44 @@ export class Store {
       else await this.repo.deleteTopic(t.id);
     }
     this.set({ ...d, entries: kept, people, topics });
+  }
+
+  listVoiceJobs() { return this.repo.listVoiceJobs(); }
+
+  async addVoiceJobs(jobs: VoiceJob[]) {
+    await this.repo.addVoiceJobs(jobs);
+    this.emit();
+  }
+
+  async updateVoiceJob(job: VoiceJob) {
+    const updated = await this.repo.updateVoiceJob(job);
+    if (updated) this.emit();
+    return updated;
+  }
+
+  async deleteVoiceJob(id: ID) {
+    await this.repo.deleteVoiceJob(id);
+    this.emit();
+  }
+
+  async saveVoiceDraft(job: VoiceJob) {
+    const text = job.transcript?.trim();
+    if (!text) return false;
+    const now = Date.now();
+    const entry: Entry = {
+      id: job.id,
+      title: job.title.trim(),
+      text,
+      talkedOn: job.talkedOn,
+      personIds: job.personId && this.data.people.some(({ id }) => id === job.personId) ? [job.personId] : [],
+      topics: [],
+      folderId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    if (!await this.repo.commitVoiceJob(job.id, entry)) return false;
+    this.set({ ...this.data, entries: [...this.data.entries.filter(({ id }) => id !== entry.id), entry] });
+    return true;
   }
 
   async clearAll() {

@@ -300,6 +300,10 @@ function SourceStep({ onPick }: { onPick: (s: Source) => void }) {
     <div className="form">
       <p className="muted small pad">{t('今まで使っていたアプリの内容を、話題としてまとめて取り込めます。取り込む前に内容を確認・修正できます。')}</p>
       <button className="btn block" type="button" onClick={() => onPick('reply')}>{t('AI返信サポート')}</button>
+      <div className="form">
+        <button className="btn block" type="button" onClick={() => go('/import/voice')}>{t('録音の文字起こし')}</button>
+        <button className="btn block" type="button" onClick={() => go('/import/people')}>{t('LINEなどから相手を取り込む')}</button>
+      </div>
       <ul className="rows">
         <li className="row-item" onClick={() => onPick('text')}>
           <span className="name"><span className="src-icon">✎</span>{t('メモ・テキスト')}<span className="src-sub">{t('iPhoneのメモ、メモ帳アプリ、.txt')}</span></span>

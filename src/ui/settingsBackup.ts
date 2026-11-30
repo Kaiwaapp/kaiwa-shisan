@@ -1,3 +1,4 @@
+import { parseVoiceSchedule, voiceScheduleKey, type VoiceSchedule } from '../core/voiceTypes';
 import { DEFAULT_FEATURES } from './features';
 import { parseReplyStyle, REPLY_STYLE_KEY, type ReplyStyle } from '../core/replyStyle';
 
@@ -53,6 +54,7 @@ type Settings = {
   relations?: Definition[];
   profileFields?: Definition[];
   replyStyle?: ReplyStyle;
+  voiceSchedule?: VoiceSchedule;
   preferences?: Record<string, string>;
 };
 
@@ -100,6 +102,7 @@ function sanitize(value: Record<string, unknown>): Settings {
     relations: definitions(value.relations),
     profileFields: definitions(value.profileFields),
     replyStyle: parseReplyStyle(value.replyStyle),
+    voiceSchedule: parseVoiceSchedule(value.voiceSchedule),
     preferences: selected,
   };
 }
@@ -119,6 +122,7 @@ export function makeSettingsBackup(storage: Storage) {
     relations: readJson(storage, PREFIX + 'relations'),
     profileFields: readJson(storage, PREFIX + 'profile-fields'),
     replyStyle: readJson(storage, REPLY_STYLE_KEY),
+    voiceSchedule: readJson(storage, voiceScheduleKey),
     preferences: Object.fromEntries(Object.keys(preferences).map((key) => [key, storage.getItem(PREFIX + 'pref:' + key)])),
   });
   return JSON.stringify({ format: FORMAT, version: 1, settings }, null, 2);
@@ -130,7 +134,7 @@ export function readSettingsBackup(text: string): Settings {
     throw new Error('Invalid settings backup');
   }
   const settings = sanitize(file.settings);
-  for (const key of ['lang', 'theme', 'features', 'ai', 'relations', 'profileFields', 'replyStyle'] as const) {
+  for (const key of ['lang', 'theme', 'features', 'ai', 'relations', 'profileFields', 'replyStyle', 'voiceSchedule'] as const) {
     if (Object.hasOwn(file.settings, key) && settings[key] === undefined) throw new Error('Invalid settings backup');
   }
   if (Object.hasOwn(file.settings, 'preferences') && !object(file.settings.preferences)) throw new Error('Invalid settings backup');
@@ -156,6 +160,7 @@ export function applySettings(storage: Storage, settings: Settings, relationIds:
     [PREFIX + 'relations', JSON.stringify(restoreDefinitions(storage, PREFIX + 'relations', settings.relations, relationIds))],
     [PREFIX + 'profile-fields', JSON.stringify(restoreDefinitions(storage, PREFIX + 'profile-fields', settings.profileFields, fieldIds))],
     [REPLY_STYLE_KEY, JSON.stringify(settings.replyStyle)],
+    [voiceScheduleKey, JSON.stringify(settings.voiceSchedule)],
     [AI_KEY, JSON.stringify({ ...settings.ai, apiKey, spentYen })],
     ...Object.keys(preferences).map((key): [string, string | undefined] => [PREFIX + 'pref:' + key, settings.preferences?.[key]]),
   ]);
