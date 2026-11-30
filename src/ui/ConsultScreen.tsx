@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply } from '../core/ai';
-import { generateDeviceReplies } from '../core/deviceReplies';
+import { makeConsultReplies, promptOnDevice, type REPLY_MODES } from '../core/deviceReplies';
 import type { ImportDraft } from '../core/importers';
 import { entryLabel, newId, today } from '../core/types';
 import { t } from '../i18n';
@@ -11,6 +11,7 @@ import { useFeatures } from './features';
 import { go, useData, usePref } from './hooks';
 import { copyText } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
+import { SegmentedControl } from './SegmentedControl';
 import './consult.css';
 
 export interface Consultation {
@@ -33,6 +34,8 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [error, setError] = useState('');
   const { provider, choose, deviceReady } = useAiProvider();
   const [guidance, setGuidance] = useState('');
+  const [mode, setMode] = usePref<keyof typeof REPLY_MODES>('consult:reply-mode', 'natural');
+  const [count, setCount] = usePref<'1' | '3' | '5'>('consult:reply-count', '3');
   const [situation, setSituation] = usePref<'on' | 'off'>('consult:include-situation', 'off');
   const [newTags, setNewTags] = usePref<'on' | 'off'>('consult:allow-new-tags', 'off');
   const request = useRef<AbortController | null>(null);
@@ -49,16 +52,12 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     setError('');
     try {
       const reference = topic && { title: topic.title ?? '', text: topic.text };
-      if (device) {
-        const drafts = await generateDeviceReplies({ conversation: conversation.trim(), guidance: guidance.trim(), topic: reference,
-          knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on' }, controller.signal);
-        if (controller.signal.aborted) return;
-        setConsultation((draft) => ({ ...draft, suggestions: drafts, selected: drafts[0], reply: drafts[0].text }));
-      } else {
-        const text = await draftConsultReply(ai.apiKey, [conversation.trim(), guidance.trim()].filter(Boolean).join('\n\n'), reference, controller.signal);
-        if (controller.signal.aborted) return;
-        setConsultation((draft) => ({ ...draft, suggestions: undefined, selected: undefined, reply: text }));
-      }
+      const limit = count === '5' ? 5 : count === '1' ? 1 : 3;
+      const drafts = await makeConsultReplies({ conversation: conversation.trim(), guidance: guidance.trim(), topic: reference,
+        knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on', mode, limit },
+      (prompt, schema) => device ? promptOnDevice(prompt, controller.signal, schema) : draftConsultReply(ai.apiKey, prompt, schema, controller.signal));
+      if (controller.signal.aborted) return;
+      setConsultation((draft) => ({ ...draft, suggestions: drafts, selected: drafts[0], reply: drafts[0].text }));
     } catch (error) {
       if (!controller.signal.aborted) setError(device ? t('端末内で返信案を作れませんでした。少し待ってから再試行してください。') : aiErrorMessage(error));
     } finally {
@@ -93,6 +92,19 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
         <section className="panel form consult-panel">
           <h2>{t('返信を考える')}</h2>
           <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+          <span className="muted small">{t('返信のモード')}</span>
+          <SegmentedControl wide label={t('返信のモード')} value={mode} onChange={setMode} disabled={busy} items={[
+            { value: 'natural', label: t('自然') },
+            { value: 'deepen', label: t('深掘り') },
+            { value: 'explore', label: t('新しい話') },
+            { value: 'share', label: t('自分の話') },
+          ]} />
+          <span className="muted small">{t('候補数')}</span>
+          <SegmentedControl wide label={t('候補数')} value={count} onChange={setCount} disabled={busy} items={[
+            { value: '1', label: t('{n}件', { n: 1 }) },
+            { value: '3', label: t('{n}件', { n: 3 }) },
+            { value: '5', label: t('{n}件', { n: 5 }) },
+          ]} />
           {topic && <div className="consult-actions">
             <p className="muted small">{t('参考にする話題：{name}', { name: entryLabel(topic) })}</p>
             <button className="link small-link" type="button" disabled={busy}
@@ -103,12 +115,12 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
             <input type="text" maxLength={500} disabled={busy} value={guidance}
               onChange={(event) => setGuidance(event.target.value)} />
           </label>
+          <label className="toggle"><input type="checkbox" checked={situation === 'on'} disabled={busy}
+              onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
+          <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
+              onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
           {provider === 'device' && (deviceReady ? <>
             <p className="muted small">{t('端末内で返信案を作れます。初回はブラウザがAIモデルを準備します。')}</p>
-            <label className="toggle"><input type="checkbox" checked={situation === 'on'} disabled={busy}
-              onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
-            <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
-              onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
             <div className="consult-actions"><button type="button" className="btn small primary"
               disabled={busy || !conversation.trim()} onClick={() => generate(true)}>{t('端末内で返信案を作る')}</button></div>
           </> : <p className="muted small">{deviceReady === false

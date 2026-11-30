@@ -1,5 +1,7 @@
 .consult-panel { gap: 8px; }
 .consult-panel p { margin: 0; }
+.consult-panel .seg-wide { margin: 0; }
+.consult-panel .seg-wide button { padding-inline: 4px; font-size: 12px; }
 .consult-panel select { display: block; width: 100%; min-width: 0; font-size: 16px; margin-block-start: 4px; }
 .consult-text { display: block; min-height: 0; margin-block-start: 4px; }
 .consult-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
