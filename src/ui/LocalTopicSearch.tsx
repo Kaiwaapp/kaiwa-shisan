@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LocalTopicSearchRequest, LocalTopicSearchUpdate } from '../core/localTopicSearch';
+import type { LocalTopicSearchRequest, LocalTopicSearchUpdate, TopicSearchCount, TopicSearchMode } from '../core/localTopicSearch';
 import { entryPreview, type AppData } from '../core/types';
 import { t } from '../i18n';
-import { go } from './hooks';
+import { go, usePref } from './hooks';
+import { ConsultChoices } from './ConsultChoices';
 import { copyText } from './interact';
 import { useFeatures } from './features';
 
@@ -15,13 +16,16 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
 }) {
   const { copy } = useFeatures();
   const query = conversation.trim().slice(-600);
-  const [searchedQuery, setSearchedQuery] = useState('');
+  const [mode, setMode] = usePref<TopicSearchMode>('consult:search-mode', 'natural');
+  const [count, setCount] = usePref<TopicSearchCount>('consult:search-count', '3');
+  const searchKey = JSON.stringify([query, mode, count]);
+  const [lastSearch, setLastSearch] = useState('');
   const [update, setUpdate] = useState<LocalTopicSearchUpdate | null>(null);
   const worker = useRef<Worker | null>(null);
   useEffect(() => () => worker.current?.terminate(), []);
 
   const busy = update?.phase === 'loading' || update?.phase === 'indexing';
-  const match = searchedQuery === query ? update : null;
+  const match = lastSearch === searchKey ? update : null;
   const candidates = match?.phase === 'done' ? match.ids.flatMap((id) => {
     const entry = data.entries.find((entry) => entry.id === id);
     return entry ? [entry] : [];
@@ -35,9 +39,10 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
 
   const search = () => {
     if (busy || !query || !data.entries.length) return;
-    setSearchedQuery(query);
+    setLastSearch(searchKey);
     const tags = new Map(data.topics.map(({ id, name }) => [id, name]));
     const documents = data.entries.flatMap((entry) => {
+      if (mode === 'share' && entry.speaker?.kind === 'person') return [];
       const tagNames = entry.topics.map(({ topicId }) => tags.get(topicId)).filter(Boolean).join('、');
       const text = [entry.title?.slice(0, 120), tagNames.slice(0, 120), entry.text.slice(0, 480), entry.memo?.slice(0, 180)]
         .filter(Boolean).join('\n').trim();
@@ -62,7 +67,7 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
           setUpdate({ phase: 'error', reason: 'model' });
         };
       }
-      const request: LocalTopicSearchRequest = { query, documents };
+      const request: LocalTopicSearchRequest = { query, documents, mode, count };
       worker.current.postMessage(request);
     } catch {
       cancel();
@@ -72,10 +77,10 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
 
   return (
     <section className="panel form consult-panel local-topic-search">
-      <h2>{t('保存済みの話題')}</h2>
       <p className="muted small">
         {t('日本語の会話に近い話題を端末内で探します。初回は検索用データを約60〜75MBダウンロードします。')}
       </p>
+      <ConsultChoices search mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
       <div className="consult-actions">
         <button className="btn small" type="button" onClick={search} disabled={busy || !query || !data.entries.length}>{t('話題を探す')}</button>
         {busy && <button className="link small-link" type="button" onClick={cancel}>{t('検索を中止')}</button>}
