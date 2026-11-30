@@ -10,7 +10,9 @@
 - データは端末内（IndexedDB）。設定からJSONでバックアップの書き出し・読み込み
 - iPhoneのSafariで「ホーム画面に追加」するとアプリのように使える
 
-「相談」タブで会話を入力すると、意味に近い保存済みの話題を最大3件検索できます。最初の検索で日本語モデルと実行用ファイルを取得します。検索はブラウザの中だけで処理します。返信案の生成には、設定したClaude APIキーを使います。「返信案を作る」を押したとき、入力した会話と選んだ話題をClaudeに送ります。 [日本語モデル Ruri v3](https://huggingface.co/cl-nagoya/ruri-v3-30m) · [ONNX版（Apache-2.0）](https://huggingface.co/sirasagi62/ruri-v3-30m-ONNX)
+「相談」タブで会話を入力すると、意味が近い保存済みの話題を最大3件検索できます。最初の検索で日本語モデルと実行用ファイルを取得し、ブラウザ内で検索します。 [日本語モデル Ruri v3](https://huggingface.co/cl-nagoya/ruri-v3-30m) · [ONNX版（Apache-2.0）](https://huggingface.co/sirasagi62/ruri-v3-30m-ONNX)
+
+返信案の作成と会話練習では、端末内AIと外部API（Claude）を切り替えられます。端末内の生成は対応するデスクトップ版ChromeのPrompt APIを利用します。外部APIを選ぶと、設定したClaude APIキーで、入力と参照に選んだ話題を送ります。会話練習で気に入った発言は、元の話題のメモに追加できます。 [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api)
 
 ## 構成
 

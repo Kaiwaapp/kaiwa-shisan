@@ -351,6 +351,17 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
         {showMemo && feat.copy && memoOpen && memo.trim() && (
           <button type="button" className="link small-link copy-line" onClick={(e) => copyText(memo, e.currentTarget)}>{t('⧉ メモをコピー')}</button>
         )}
+        {existing && feat.consultTab && (
+          <button type="button" className="link small-link"
+            onClick={() => navigateThread('/practice/' + encodeURIComponent(existing.id) + '?from=editor')}>
+            {t('この話題で練習する')}
+          </button>
+        )}
+        <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
+          onPrevious={(previous) => {
+            if (previous !== previousId) setPreviousReply('');
+            setPreviousId(previous);
+          }} onReply={setPreviousReply} onNavigate={navigateThread} />
         <details className="entry-details" open={recordDetailsOpen} onToggle={(e) => setRecordDetailsOpen(e.currentTarget.open)}>
           <summary>{t('記録の詳細')} <span className="muted small">{t('話した人：{name}', { name: speakerName })}</span></summary>
           <div className="form">
@@ -392,8 +403,6 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {!feat.images && imageIds.length > 0 && (
               <p className="muted small">{t('画像{n}枚が付いています（設定の「話題」で画像の添付をオンにすると表示されます）', { n: imageIds.length })}</p>
             )}
-            <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
-              onPrevious={setPreviousId} onReply={setPreviousReply} onNavigate={navigateThread} />
           </div>
         </details>
         {ai.panel}

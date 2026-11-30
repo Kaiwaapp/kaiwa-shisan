@@ -793,6 +793,8 @@ html.kb-open .ad-banner { display: none; }
 .entry-thread-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .entry-thread-message { display: flex; gap: 8px; align-items: baseline; }
 .entry-thread-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.entry-thread-message { padding: 8px 12px; border-inline-start: 2px solid var(--line); }
+.entry-thread-message.current { border-color: var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
 .entry-thread-message button, .entry-thread-options button { text-align: start; font-size: 14px; overflow-wrap: anywhere; }
 .entry-thread blockquote { margin: 0 0 4px 16px; padding: 8px 12px; border-radius: 10px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .entry-thread-options { padding-inline: 10px; }
