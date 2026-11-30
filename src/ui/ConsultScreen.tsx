@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply } from '../core/ai';
-import { makeConsultReplies, promptOnDevice, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
+import { deviceReplyError, makeConsultReplies, promptOnDevice, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
 import { loadReplyStyle } from '../core/replyStyle';
 import type { ImportDraft } from '../core/importers';
 import { entryLabel, newId, today } from '../core/types';
 import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
-import { AiProviderPicker, useAiProvider } from './AiProvider';
+import { AiProviderPicker, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { Header } from './components';
 import { useFeatures } from './features';
 import { go, useData, usePref } from './hooks';
 import { copyText, toastError } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
 import { SegmentedControl } from './SegmentedControl';
+import { ConsultChoices } from './ConsultChoices';
+import { PracticePanel } from './PracticeScreen';
 import './consult.css';
 
 export interface Consultation {
@@ -38,7 +40,11 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [ai] = useAiSettings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { provider, choose, deviceReady } = useAiProvider();
+  const aiProvider = useAiProvider();
+  const { provider, choose, deviceReady, recheck } = aiProvider;
+  const [tab, setTab] = usePref<'reply' | 'search' | 'practice'>('consult:tab', 'reply');
+  const [practiceOpened, setPracticeOpened] = useState(tab === 'practice');
+  const [download, setDownload] = useState<number>();
   const [guidance, setGuidance] = useState('');
   const [mode, setMode] = usePref<keyof typeof REPLY_MODES>('consult:reply-mode', 'natural');
   const [purpose, setPurpose] = usePref<keyof typeof REPLY_PURPOSES>('consult:reply-purpose', 'none');
@@ -58,6 +64,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
+    setDownload(undefined);
     setError('');
     try {
       const reference = topic && { title: topic.title ?? '', text: topic.text };
@@ -65,11 +72,11 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
       const drafts = await makeConsultReplies({ conversation: conversation.trim(), guidance: guidance.trim(), topic: reference,
         knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on',
         mode, limit, purpose, style: loadReplyStyle() },
-      (prompt, schema) => device ? promptOnDevice(prompt, controller.signal, schema) : draftConsultReply(ai.apiKey, prompt, schema, controller.signal));
+      (prompt, schema) => device ? promptOnDevice(prompt, controller.signal, schema, setDownload) : draftConsultReply(ai.apiKey, prompt, schema, controller.signal));
       if (controller.signal.aborted) return;
       setConsultation((draft) => ({ ...draft, suggestions: drafts, selected: drafts[0], reply: drafts[0].text }));
     } catch (error) {
-      if (!controller.signal.aborted) setError(device ? t('端末内で返信案を作れませんでした。少し待ってから再試行してください。') : aiErrorMessage(error));
+      if (!controller.signal.aborted) setError(device ? deviceReplyError(error) : aiErrorMessage(error));
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -106,121 +113,124 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
 
   return (
     <div className="screen">
-      <Header title={t('相談')} right={<button className="link" type="button"
-        onClick={() => go(topic ? '/practice/' + encodeURIComponent(topic.id) : '/practice')}>{t('会話練習')}</button>} />
-      <div className="form">
-        <label className="field">
-          {t('相手のメッセージや相談したいこと')}
-          <textarea ref={conversationInput} className="textarea consult-text" rows={4} value={conversation} maxLength={4000} disabled={busy}
-            placeholder={t('例：休みの日は、ひとりでどんなことをしますか？')}
-            onChange={(event) => changeConversation(event.target.value)}
-            onKeyDown={(event) => {
-              if (!canGenerate || event.repeat || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              void generate(provider === 'device');
-            }} />
-        </label>
-        <div className="consult-actions">
-          <button className="link small-link" type="button" disabled={busy} onClick={pasteConversation}>{t('コピーした文章を貼り付け')}</button>
-          {canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
-        </div>
-        <LocalTopicSearch data={data} conversation={conversation} topicId={topicId} pickingDisabled={busy}
-          onPick={(id) => setConsultation((draft) => ({ ...draft, topicId: id }))} />
-        <section className="panel form consult-panel">
-          <h2>{t('返信を考える')}</h2>
-          <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+      <Header title={t('相談')} />
+      <div className="consult-tabs">
+        <SegmentedControl wide label={t('相談の表示')} value={tab}
+          items={[{ value: 'reply', label: t('返信を考える') }, { value: 'search', label: t('話題を探す') }, { value: 'practice', label: t('会話練習') }]}
+          onChange={(value) => { if (value === 'practice') setPracticeOpened(true); setTab(value); }} />
+      </div>
+      <div hidden={tab === 'practice'}>
+        <div className="form">
           <label className="field">
-            {t('返信の目的')}
-            <select className="select" value={purpose} disabled={busy}
-              onChange={(event) => setPurpose(event.target.value as keyof typeof REPLY_PURPOSES)}>
-              {(Object.keys(PURPOSES) as (keyof typeof PURPOSES)[]).map((key) =>
-                <option key={key} value={key}>{t(PURPOSES[key])}</option>)}
-            </select>
+            {t('相手のメッセージや相談したいこと')}
+            <textarea ref={conversationInput} className="textarea consult-text" rows={4} value={conversation} maxLength={4000} disabled={busy}
+              placeholder={t('例：休みの日は、ひとりでどんなことをしますか？')}
+              onChange={(event) => changeConversation(event.target.value)}
+              onKeyDown={(event) => {
+                if (tab !== 'reply' || !canGenerate || event.repeat || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                void generate(provider === 'device');
+              }} />
           </label>
-          <span className="muted small">{t('返信のモード')}</span>
-          <SegmentedControl wide label={t('返信のモード')} value={mode} onChange={setMode} disabled={busy} items={[
-            { value: 'natural', label: t('自然') },
-            { value: 'deepen', label: t('深掘り') },
-            { value: 'explore', label: t('新しい話') },
-            { value: 'share', label: t('自分の話') },
-          ]} />
-          <span className="muted small">{t('候補数')}</span>
-          <SegmentedControl wide label={t('候補数')} value={count} onChange={setCount} disabled={busy} items={[
-            { value: '1', label: t('{n}件', { n: 1 }) },
-            { value: '3', label: t('{n}件', { n: 3 }) },
-            { value: '5', label: t('{n}件', { n: 5 }) },
-          ]} />
-          {topic && <div className="consult-actions">
-            <p className="muted small">{t('参考にする話題：{name}', { name: entryLabel(topic) })}</p>
-            <button className="link small-link" type="button" disabled={busy}
-              onClick={() => setConsultation((draft) => ({ ...draft, topicId: null }))}>{t('外す')}</button>
-          </div>}
-          <label className="field">
-            {t('伝えたいこと・返事の雰囲気（任意）')}
-            <input type="text" maxLength={500} disabled={busy} value={guidance}
-              onChange={(event) => setGuidance(event.target.value)} />
-          </label>
-          <label className="toggle"><input type="checkbox" checked={situation === 'on'} disabled={busy}
-              onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
-          <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
-              onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
-          <button className="link small-link" type="button" disabled={busy} onClick={() => go('/settings/reply-style')}>{t('自分の文体')}</button>
-          {provider === 'device' && (deviceReady ? <>
-            <p className="muted small">{t('端末内で返信案を作れます。初回はブラウザがAIモデルを準備します。')}</p>
-            <div className="consult-actions"><button type="button" className="btn small primary"
-              disabled={busy || !conversation.trim()} onClick={() => generate(true)}>{t('端末内で返信案を作る')}</button></div>
-          </> : <p className="muted small">{deviceReady === false
-            ? t('このブラウザでは端末内で返信案を作れません。') : t('読み込み中…')}</p>)}
-          {provider === 'api' && (ready ? (
-            <>
-              <p className="muted small">{t('入力した会話と選んだ話題をClaudeに送ります。APIの利用料がかかります。')}</p>
-              <div className="consult-actions">
-                <button className="btn small primary" type="button" onClick={() => generate(false)}
-                  disabled={busy || !conversation.trim()}>{t('返信案を作る')}</button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="muted small">{t('返信案を作るには、設定でAIをオンにしてClaudeのAPIキーを入れてください。')}</p>
-              <div className="consult-actions">
-                <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>
-              </div>
-            </>
-          ))}
-          {busy && <span className="muted small" role="status">{t('返信案を作成中…')}</span>}
-          {error && <p className="ai-msg error" role="alert">{error}</p>}
-          {suggestions.length > 1 && <div className="consult-actions">
-            {suggestions.map((draft, i) => <button className={selected?.key === draft.key ? 'btn small primary' : 'btn small'} type="button" key={draft.key} disabled={busy}
-              aria-pressed={selected?.key === draft.key} onClick={() => {
-                setConsultation((saved) => ({ ...saved, selected: draft, reply: draft.text }));
-              }}>{t('返信案 {n}', { n: i + 1 })}</button>)}
-          </div>}
-          {reply !== null && (
-            <>
+          <div className="consult-actions">
+            <button className="link small-link" type="button" disabled={busy} onClick={pasteConversation}>{t('コピーした文章を貼り付け')}</button>
+            {tab === 'reply' && canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
+          </div>
+          <div hidden={tab !== 'search'}>
+            <LocalTopicSearch data={data} conversation={conversation} topicId={topicId} pickingDisabled={busy}
+              onPick={(id) => {
+                setConsultation((draft) => ({ ...draft, topicId: id }));
+                if (id) setTab('reply');
+              }} />
+          </div>
+          <div hidden={tab !== 'reply'}>
+            <section className="panel form consult-panel">
+              <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
               <label className="field">
-                {t('返信案')}
-                <textarea className="textarea consult-text" rows={4} value={reply} disabled={busy}
-                  onChange={(event) => {
-                    const text = event.target.value;
-                    setConsultation((draft) => ({ ...draft, reply: text }));
-                  }} />
+                {t('返信の目的')}
+                <select className="select" value={purpose} disabled={busy}
+                  onChange={(event) => setPurpose(event.target.value as keyof typeof REPLY_PURPOSES)}>
+                  {(Object.keys(PURPOSES) as (keyof typeof PURPOSES)[]).map((key) =>
+                    <option key={key} value={key}>{t(PURPOSES[key])}</option>)}
+                </select>
               </label>
-              <div className="consult-actions">
-                {copy && <button className="btn small" type="button" disabled={busy || !reply.trim()}
-                  onClick={(event) => copyText(reply.trim(), event.currentTarget)}>{t('本文をコピー')}</button>}
-                <button className="btn small" type="button" disabled={busy || !reply.trim()} onClick={openEditor}>
-                  {t('話題として保存')}
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-        <div className="consult-actions">
-          <button className="link small-link" type="button" onClick={() => go('/import/reply')}>
-            {t('チャットAIへの依頼文・取り込み')}
-          </button>
+              <ConsultChoices mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
+              {topic && <div className="consult-actions">
+                <p className="muted small">{t('参考にする話題：{name}', { name: entryLabel(topic) })}</p>
+                <button className="link small-link" type="button" disabled={busy}
+                  onClick={() => setConsultation((draft) => ({ ...draft, topicId: null }))}>{t('外す')}</button>
+              </div>}
+              <label className="field">
+                {t('伝えたいこと・返事の雰囲気（任意）')}
+                <input type="text" maxLength={500} disabled={busy} value={guidance}
+                  onChange={(event) => setGuidance(event.target.value)} />
+              </label>
+              <label className="toggle"><input type="checkbox" checked={situation === 'on'} disabled={busy}
+                  onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
+              <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
+                  onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
+              <button className="link small-link" type="button" disabled={busy} onClick={() => go('/settings/reply-style')}>{t('自分の文体')}</button>
+              {provider === 'device' && (deviceReady ? <>
+                <p className="muted small">{t('端末内で返信案を作れます。初回はブラウザがAIモデルを準備します。')}</p>
+                <div className="consult-actions"><button type="button" className="btn small primary"
+                  disabled={busy || !conversation.trim()} onClick={() => generate(true)}>{t('端末内で返信案を作る')}</button></div>
+              </> : deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <p className="muted small">{t('読み込み中…')}</p>)}
+              {provider === 'api' && (ready ? (
+                <>
+                  <p className="muted small">{t('入力した会話と選んだ話題をClaudeに送ります。APIの利用料がかかります。')}</p>
+                  <div className="consult-actions">
+                    <button className="btn small primary" type="button" onClick={() => generate(false)}
+                      disabled={busy || !conversation.trim()}>{t('返信案を作る')}</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="muted small">{t('返信案を作るには、設定でAIをオンにしてClaudeのAPIキーを入れてください。')}</p>
+                  <div className="consult-actions">
+                    <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>
+                  </div>
+                </>
+              ))}
+              {busy && <span className="muted small" role="status">{provider === 'device' && download !== undefined && download < 100
+                ? t('端末内モデルを準備中（{n}%）', { n: download }) : t('返信案を作成中…')}</span>}
+              {error && <p className="ai-msg error" role="alert">{error}</p>}
+              {suggestions.length > 1 && <div className="consult-actions">
+                {suggestions.map((draft, i) => <button className={selected?.key === draft.key ? 'btn small primary' : 'btn small'} type="button" key={draft.key} disabled={busy}
+                  aria-pressed={selected?.key === draft.key} onClick={() => {
+                    setConsultation((saved) => ({ ...saved, selected: draft, reply: draft.text }));
+                  }}>{t('返信案 {n}', { n: i + 1 })}</button>)}
+              </div>}
+              {reply !== null && (
+                <>
+                  <label className="field">
+                    {t('返信案')}
+                    <textarea className="textarea consult-text" rows={4} value={reply} disabled={busy}
+                      onChange={(event) => {
+                        const text = event.target.value;
+                        setConsultation((draft) => ({ ...draft, reply: text }));
+                      }} />
+                  </label>
+                  <div className="consult-actions">
+                    {copy && <button className="btn small" type="button" disabled={busy || !reply.trim()}
+                      onClick={(event) => copyText(reply.trim(), event.currentTarget)}>{t('本文をコピー')}</button>}
+                    <button className="btn small" type="button" disabled={busy || !reply.trim()} onClick={openEditor}>
+                      {t('話題として保存')}
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+          <div className="consult-actions">
+            <button className="link small-link" type="button" onClick={() => go('/import/reply')}>
+              {t('チャットAIへの依頼文・取り込み')}
+            </button>
+          </div>
         </div>
       </div>
+      {practiceOpened && <div hidden={tab !== 'practice'}>
+        <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />
+      </div>}
     </div>
   );
 }

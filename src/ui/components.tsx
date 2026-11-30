@@ -296,7 +296,7 @@ function liftAboveKeyboard(el: HTMLElement) {
 
 /** 横スクロールの候補の列。端の目印が見えたら onMore で追加表示する */
 /** wrap: 絞り込み中は折り返して全部見えるように(多いときは縦にスクロール) */
-function PickRow({ children, more, onMore, resetKey, wrap }: { children: ReactNode; more: boolean; onMore: () => void; resetKey: string; wrap?: boolean }) {
+export function PickRow({ children, more, onMore, resetKey, wrap }: { children: ReactNode; more: boolean; onMore: () => void; resetKey: string; wrap?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLSpanElement>(null);
   const cb = useRef(onMore);
@@ -314,6 +314,31 @@ function PickRow({ children, more, onMore, resetKey, wrap }: { children: ReactNo
       {more && <span ref={end} className="pick-more" aria-hidden>…</span>}
     </div>
   );
+}
+
+export function PickerSearch({ value, onChange, placeholder, id, disabled, onEnter }: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  id?: string;
+  disabled?: boolean;
+  onEnter?: () => void;
+}) {
+  return <div className="combo">
+    <input id={id} type={onEnter ? 'text' : 'search'} value={value} disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+      onFocus={(event) => liftAboveKeyboard(event.currentTarget)}
+      placeholder={placeholder}
+      enterKeyHint={onEnter ? 'done' : 'search'}
+      onKeyDown={(event) => {
+        if (onEnter && event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          onEnter();
+        }
+      }}
+    />
+    {value && <button type="button" className="combo-clear" disabled={disabled} aria-label={t('入力を消す')} onClick={() => onChange('')}>×</button>}
+  </div>;
 }
 
 /**
@@ -417,22 +442,8 @@ export function ComboPicker({ kind, options, selected, newNames, onChange, group
           ))}
         </div>
       )}
-      <div className="combo">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onFocus={(e) => liftAboveKeyboard(e.currentTarget)}
-          placeholder={kind === 'person' ? t('🔍 名前で絞り込む／新しい人を入力') : t('🔍 タグで絞り込む／新しいタグを入力')}
-          enterKeyHint="done"
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              enter();
-            }
-          }}
-        />
-        {q && <button type="button" className="combo-clear" aria-label={t('入力を消す')} onClick={() => setQ('')}>×</button>}
-      </div>
+      <PickerSearch value={q} onChange={setQ} onEnter={enter}
+        placeholder={kind === 'person' ? t('🔍 名前で絞り込む／新しい人を入力') : t('🔍 タグで絞り込む／新しいタグを入力')} />
       {showRows && (canAdd || items.length > 0) && (
         <PickRow more={items.length > limit} onMore={() => setLimit((l) => l + PICK_PAGE)} resetKey={nq} wrap={!!nq}>
           {canAdd && !(sameExists || sameNew) && addChip}

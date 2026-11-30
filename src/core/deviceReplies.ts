@@ -3,14 +3,14 @@ import { keepKnownReplyTags, parseReplyDrafts, type ImportDraft } from './import
 import { normalize } from './search';
 import type { ReplyStyle } from './replyStyle';
 
-const options = () => ({
-  expectedInputs: [{ type: 'text' as const, languages: ['ja', 'en'] }],
-  expectedOutputs: [{ type: 'text' as const, languages: [currentLang() === 'en' ? 'en' : 'ja'] }],
-});
+type LanguageOptions = {
+  expectedInputs?: { type: 'text'; languages: string[] }[];
+  expectedOutputs?: { type: 'text'; languages: string[] }[];
+};
 
 interface BrowserLanguageModel {
-  availability(config: ReturnType<typeof options>): Promise<'unavailable' | 'downloadable' | 'downloading' | 'available'>;
-  create(config: ReturnType<typeof options> & { signal: AbortSignal }): Promise<{
+  availability(config: LanguageOptions): Promise<'unavailable' | 'downloadable' | 'downloading' | 'available'>;
+  create(config: LanguageOptions & { signal: AbortSignal; monitor?: (monitor: EventTarget) => void }): Promise<{
     prompt(input: string, options: { signal: AbortSignal; responseConstraint?: object }): Promise<string>;
     destroy(): void;
   }>;
@@ -20,21 +20,55 @@ function browserModel() {
   return (globalThis as typeof globalThis & { LanguageModel?: BrowserLanguageModel }).LanguageModel;
 }
 
-export async function supportsDeviceReplies() {
-  const model = browserModel();
-  if (!model) return false;
-  try { return await model.availability(options()) !== 'unavailable'; }
-  catch { return false; }
+async function availableOptions(model: BrowserLanguageModel): Promise<LanguageOptions | undefined> {
+  const language = currentLang() === 'en' ? 'en' : 'ja';
+  const expectedOutputs = [{ type: 'text' as const, languages: [language] }];
+  // Chromeのバージョンやモデルにより、複数言語の宣言や一部のオプションが使えない。
+  for (const config of [{ expectedInputs: expectedOutputs, expectedOutputs }, { expectedOutputs }, {}]) {
+    try {
+      const status = await model.availability(config);
+      if (status === 'available' || status === 'downloadable' || status === 'downloading') return config;
+    } catch {
+      // 次の互換設定で確認する。
+    }
+  }
 }
 
-export async function promptOnDevice(text: string, signal: AbortSignal, constraint?: object): Promise<string> {
+export async function supportsDeviceReplies() {
   const model = browserModel();
-  if (!model) throw new Error(t('このブラウザでは端末内で返信案を作れません。'));
-  const session = await model.create({ ...options(), signal });
+  return model ? !!await availableOptions(model) : false;
+}
+
+export function deviceReplyError(error: unknown) {
+  switch ((error as Error | undefined)?.name) {
+    case 'NotAllowedError': return t('端末内モデルを準備できませんでした。ブラウザ設定を確認し、ボタンからもう一度お試しください。');
+    case 'QuotaExceededError': return t('端末内AIに渡す文章が長すぎます。会話や参照する話題を短くしてください。');
+    case 'NotSupportedError': return t('このブラウザでは端末内AIの生成を利用できません。');
+    default: return t('端末内AIが返事を作れませんでした。もう一度お試しください。');
+  }
+}
+
+export async function promptOnDevice(text: string, signal: AbortSignal, constraint?: object, onProgress?: (value: number) => void): Promise<string> {
+  const model = browserModel();
+  const config = model && await availableOptions(model);
+  if (!model || !config) throw new DOMException('On-device model unavailable', 'NotSupportedError');
+  signal.throwIfAborted();
+  const session = await model.create({ ...config, signal, ...(onProgress && {
+    monitor: (monitor: EventTarget) => monitor.addEventListener('downloadprogress', (event) => {
+      const value = (event as ProgressEvent).loaded;
+      if (Number.isFinite(value)) onProgress(Math.round(Math.max(0, Math.min(1, value)) * 100));
+    }),
+  }) });
   try {
-    const reply = (await session.prompt(text, { signal, ...(constraint ? { responseConstraint: constraint } : {}) })).trim();
-    if (!reply) throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
-    return reply;
+    let reply: string;
+    try {
+      reply = await session.prompt(text, { signal, ...(constraint ? { responseConstraint: constraint } : {}) });
+    } catch (error) {
+      if (!constraint || signal.aborted || !['TypeError', 'NotSupportedError'].includes((error as Error)?.name)) throw error;
+      reply = await session.prompt(text, { signal });
+    }
+    if (!reply.trim()) throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
+    return reply.trim();
   } finally {
     session.destroy();
   }
@@ -97,7 +131,7 @@ export async function makeConsultReplies(input: {
   const { knownTags, includeSituation, allowNewTags, mode, purpose, limit, style, ...conversation } = input;
   const useStyle = style?.enabled && (style.examples.length > 0 || style.notes) ? { examples: style.examples, notes: style.notes } : undefined;
   const instructions = [
-    `以下の会話に送る返信案を${limit}件作り、指定されたJSON形式で出してください。各候補は異なる言い回しにしてください。`,
+    `以下の会話に送る返信案を${limit}件作り、JSONオブジェクトだけで返してください。キーは replies とし、その配列の各要素には title（文字列）、text（文字列）、memo（文字列）、tags（文字列の配列）を入れてください。各候補は異なる言い回しにしてください。`,
     REPLY_MODES[mode],
     REPLY_PURPOSES[purpose] && '返信の目的を優先してください。' + REPLY_PURPOSES[purpose],
     useStyle && '文体の例と好みを参考にし、文の長さや語尾を合わせてください。例文の出来事や人名を返信文に持ち込まないでください。',
@@ -107,7 +141,7 @@ export async function makeConsultReplies(input: {
     allowNewTags ? '合う既存タグを優先し、必要なら新規タグを提案してください。' : 'tagsには既存のタグだけを使ってください。',
   ].filter(Boolean).join('\n');
   const raw = await request(instructions + '\n' + JSON.stringify({ ...conversation, knownTags: knownTags.slice(0, 100), style: useStyle }), responseConstraint);
-  const value = JSON.parse(raw);
+  const value = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
   const drafts = Array.isArray(value?.replies) ? parseReplyDrafts(JSON.stringify(value.replies.slice(0, limit))) : [];
   if (!drafts.length) throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
   const known = new Set(knownTags.map(normalize));
