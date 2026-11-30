@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diffSince, readBackup, type BackupKind, type ParsedBackup } from '../core/backup';
 import { back, go, useData, useRoute, useStore } from './hooks';
+import { ChoiceField } from './ChoiceField';
 import { Header } from './components';
 import { exportBackup, getLastBackup, getManifest, shareOrDownload } from './backupUi';
 import { useAiSettings } from './AiTools';
@@ -102,19 +103,17 @@ export function DisplaySettingsScreen() {
   return (
     <SettingsSub title={t('言語と画面の色')}>
       <section className="panel">
-        <h2>{t('言語')} / Language</h2>
-        <select className="select block" value={langPref()} onChange={(e) => setLangPref(e.target.value as LangPref)}>
-          <option value="auto">{t('自動（端末の言語）')}</option>
-          {LANGS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
-        </select>
+        <ChoiceField<LangPref> label={t('言語') + ' / Language'} value={langPref()} onChange={setLangPref} options={[
+          { value: 'auto', label: t('自動（端末の言語）') },
+          ...LANGS.map(({ key, label }) => ({ value: key, label })),
+        ]} />
       </section>
       <section className="panel">
-        <h2>{t('画面の色')}</h2>
-        <select className="select block" value={theme} onChange={(e) => setThemePref(e.target.value as ThemePref)}>
-          <option value="auto">{t('端末に合わせる')}</option>
-          <option value="light">{t('ライト')}</option>
-          <option value="dark">{t('ダーク')}</option>
-        </select>
+        <ChoiceField<ThemePref> label={t('画面の色')} value={theme} onChange={setThemePref} options={[
+          { value: 'auto', label: t('端末に合わせる') },
+          { value: 'light', label: t('ライト') },
+          { value: 'dark', label: t('ダーク') },
+        ]} />
       </section>
     </SettingsSub>
   );

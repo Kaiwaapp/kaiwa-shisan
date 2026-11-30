@@ -10,6 +10,7 @@ import { foldersOf, type ImportResult } from '../core/store';
 import { normalize } from '../core/search';
 import { today, type AppData } from '../core/types';
 import { back, formatDate, go, useData, usePref, useStore } from './hooks';
+import { ChoiceField } from './ChoiceField';
 import { Header, LoadMore, useIncremental } from './components';
 import { folderChoices, folderHref } from './folders';
 import { copyText } from './interact';
@@ -181,14 +182,10 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
                   <p className="muted small">{t('渡す話題：{n}件', { n: searchTopics.length })}</p>
                   {onlyMyTopics && !searchTopics.length && <p className="muted small">{t('「話した人」が「自分」の話題はまだありません。')}</p>}
                   {savedTopics && (
-                    <div className="field">
-                      <label htmlFor={promptId + '-history'}>{t('話題の渡し方')}</label>
-                      <select id={promptId + '-history'} className="select" value={historyMethod}
-                        onChange={(e) => setHistoryMethod(e.target.value === 'file' ? 'file' : 'prompt')}>
-                        <option value="prompt">{t('依頼文に含める')}</option>
-                        <option value="file">{t('ファイルを添付する')}</option>
-                      </select>
-                    </div>
+                    <ChoiceField label={t('話題の渡し方')} value={historyMethod} onChange={setHistoryMethod} options={[
+                      { value: 'prompt', label: t('依頼文に含める') },
+                      { value: 'file', label: t('ファイルを添付する') },
+                    ]} />
                   )}
                   {savedTopics && (historyMethod === 'file' ? (
                     <>
@@ -571,10 +568,10 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
       </label>
       {folderMode === 'existing' && (
         <div className="sub-toggles">
-          <select className="select block" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
-            <option value="">{t('一番上（フォルダなし）')}</option>
-            {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </select>
+          <ChoiceField label={t('フォルダ')} value={folderId} onChange={setFolderId} options={[
+            { value: '', label: t('一番上（フォルダなし）') },
+            ...choices.map(({ id, label }) => ({ value: id, label })),
+          ]} />
         </div>
       )}
     </section>
@@ -610,12 +607,8 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
           </>
         ) : chat ? (
           <>
-            <section className="field">
-              <label>{t('自分の名前（LINEでの表示名）')}</label>
-              <select className="select block" value={self} onChange={(e) => setSelf(e.target.value)}>
-                {chat.senders.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </section>
+            <ChoiceField label={t('自分の名前（LINEでの表示名）')} value={self} onChange={setSelf}
+              options={chat.senders.map((name) => ({ value: name, label: name }))} />
             <label className="toggle">
               <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
               <span>{t('自分が話したことだけ残す')}</span>
@@ -624,14 +617,11 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
           </>
         ) : (
           <>
-            <section className="field">
-              <label>{t('区切り方')}</label>
-              <select className="select block" value={split} onChange={(e) => setSplit(e.target.value as TextSplit)}>
-                <option value="blank">{t('空行で1件ずつ')}</option>
-                <option value="marker">{t('=== や --- の行で1件ずつ')}</option>
-                <option value="none">{t('全部で1件')}</option>
-              </select>
-            </section>
+            <ChoiceField<TextSplit> label={t('区切り方')} value={split} onChange={setSplit} options={[
+              { value: 'blank', label: t('空行で1件ずつ') },
+              { value: 'marker', label: t('=== や --- の行で1件ずつ') },
+              { value: 'none', label: t('全部で1件') },
+            ]} />
             <section className="field">
               <label>{t('話した相手（全部の話題に付ける・任意）')}</label>
               <input value={peopleText} onChange={(e) => setPeopleText(e.target.value)} placeholder={t('例: さや、もえ')} />

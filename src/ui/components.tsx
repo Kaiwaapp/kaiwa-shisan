@@ -4,7 +4,7 @@ import { nameMatches, normalize } from '../core/search';
 import { folderPath } from '../core/store';
 import { formatDate, go, pageScroller, useStore } from './hooks';
 import { useFeatures } from './features';
-import { copyText, reorderProps, SelectMark, toast, useInteract, usePress, useReorderList, type ItemRef } from './interact';
+import { copyText, reorderProps, SelectMark, Sheet, toast, useInteract, usePress, useReorderList, type ItemRef } from './interact';
 import { t } from '../i18n';
 
 /** lead: 見出し行の左端に並べるアイコン(お気に入り・すべて など)。戻るボタンより左に出す */
@@ -226,28 +226,49 @@ export function LoadMore({ onVisible, rest }: { onVisible: () => void; rest: num
   );
 }
 
-/** 並べ替えの選択(ネイティブのドロップダウン) */
+/** 一覧では現在の並び順を短く表示し、候補は共通のシートで見せる。 */
 export function SortSelect<K extends string>({ value, options, onChange }: {
   value: K;
   options: { key: K; label: string }[];
   onChange: (k: K) => void;
 }) {
-  return (
-    <label className="sort">
-      <span aria-hidden>⇅</span>
-      <select value={value} onChange={(e) => {
-        const k = e.target.value as K;
-        onChange(k);
-        // 手動の並び順は長押しで動かすことを知らないと使えないので、選んだときに伝える
-        if (k === 'manual') toast(t('行を長押しして上下に動かすと並べ替えられます'), 3500);
-      }} aria-label={t('並べ替え')}>
-        {options.map((o) => (
-          <option key={o.key} value={o.key}>{t(o.label)}</option>
-        ))}
-      </select>
-    </label>
-  );
+  const [opened, setOpened] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const selected = options.find((option) => option.key === value) ?? options[0];
+  const close = () => {
+    setOpened(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!opened) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [opened]);
+
+  if (!selected) return null;
+  return <>
+    <button ref={trigger} type="button" className="sort" aria-label={t('並べ替え') + ' · ' + t(selected.label)}
+      aria-haspopup="dialog" aria-expanded={opened} onClick={() => setOpened(true)}>
+      <span className="sort-label">{t(selected.label)}</span><span aria-hidden="true">⇅</span>
+    </button>
+    {opened && <Sheet title={t('並べ替え')} onClose={close}>
+      {options.map((option) => (
+        <button key={option.key} type="button" className="sheet-item" aria-pressed={selected.key === option.key}
+          autoFocus={selected.key === option.key} onClick={() => {
+            close();
+            onChange(option.key);
+            if (option.key === 'manual') toast(t('行を長押しして上下に動かすと並べ替えられます'), 3500);
+          }}>
+          <span className="ic" aria-hidden="true">{selected.key === option.key ? '✓' : ''}</span>{t(option.label)}
+        </button>
+      ))}
+    </Sheet>}
+  </>;
 }
+
 /** 話題の相手に出す人のグループ。選ぶとグループそのものが話題に付く(メンバーには展開しない) */
 export interface PickGroup { id: ID; name: string; rank: number; count: number }
 

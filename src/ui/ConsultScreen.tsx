@@ -13,6 +13,7 @@ import { go, useData, usePref } from './hooks';
 import { copyText, toastError } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
 import { SegmentedControl } from './SegmentedControl';
+import { ChoiceField } from './ChoiceField';
 import { ConsultChoices } from './ConsultChoices';
 import { PracticePanel } from './PracticeScreen';
 import './consult.css';
@@ -146,14 +147,8 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
           <div hidden={tab !== 'reply'}>
             <section className="panel form consult-panel">
               <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
-              <label className="field">
-                {t('返信の目的')}
-                <select className="select" value={purpose} disabled={busy}
-                  onChange={(event) => setPurpose(event.target.value as keyof typeof REPLY_PURPOSES)}>
-                  {(Object.keys(PURPOSES) as (keyof typeof PURPOSES)[]).map((key) =>
-                    <option key={key} value={key}>{t(PURPOSES[key])}</option>)}
-                </select>
-              </label>
+              <ChoiceField label={t('返信の目的')} value={purpose} onChange={setPurpose} disabled={busy}
+                options={(Object.keys(PURPOSES) as (keyof typeof REPLY_PURPOSES)[]).map((value) => ({ value, label: t(PURPOSES[value]) }))} />
               <ConsultChoices mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
               {topic && <div className="consult-actions">
                 <p className="muted small">{t('参考にする話題：{name}', { name: entryLabel(topic) })}</p>

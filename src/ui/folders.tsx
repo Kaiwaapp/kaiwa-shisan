@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChoiceField } from './ChoiceField';
 import { useDiscardGuard } from './discard';
 import { autoFocusRef } from './focus';
 import type { Folder, FolderScope, ID } from '../core/types';
@@ -159,13 +160,10 @@ export function FolderEdit({ id, onDone }: { id: ID; onDone: () => void }) {
         <label>{t('フォルダの名前')}</label>
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </section>
-      <section className="field">
-        <label>{t('入れる場所')}</label>
-        <select className="select block" value={parent} onChange={(e) => setParent(e.target.value)}>
-          <option value="">{t('一番上')}</option>
-          {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
-      </section>
+      <ChoiceField label={t('入れる場所')} value={parent} onChange={setParent} options={[
+        { value: '', label: t('一番上') },
+        ...choices.map(({ id, label }) => ({ value: id, label })),
+      ]} />
       <button className="btn primary block" disabled={!name.trim()} onClick={save}>{t('保存')}</button>
       {sheet}
       {scope === 'entry' && (
@@ -203,10 +201,10 @@ export function FolderSelect({ scope, value, onChange }: { scope: FolderScope; v
   const data = useData();
   const choices = folderChoices(foldersOf(data.folders, scope));
   return (
-    <select className="select block" value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
-      <option value="">{t('一番上（フォルダなし）')}</option>
-      {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-    </select>
+    <ChoiceField label={t('フォルダ')} value={value ?? ''} onChange={(next) => onChange(next || null)} options={[
+      { value: '', label: t('一番上（フォルダなし）') },
+      ...choices.map(({ id, label }) => ({ value: id, label })),
+    ]} />
   );
 }
 

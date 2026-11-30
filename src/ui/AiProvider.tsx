@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supportsDeviceReplies } from '../core/deviceReplies';
 import { t } from '../i18n';
+import { ChoiceField } from './ChoiceField';
 import { usePref } from './hooks';
 
 type Provider = 'device' | 'api';
@@ -23,14 +24,10 @@ export function AiProviderPicker({ provider, choose, disabled }: {
   choose: (provider: Provider) => void;
   disabled: boolean;
 }) {
-  return <label className="field">
-    {t('AIの処理方法')}
-    <select className="select" value={provider} disabled={disabled}
-      onChange={(event) => choose(event.target.value === 'device' ? 'device' : 'api')}>
-      <option value="device">{t('端末内AI')}</option>
-      <option value="api">{t('外部API（Claude）')}</option>
-    </select>
-  </label>;
+  return <ChoiceField label={t('AIの処理方法')} value={provider} onChange={choose} disabled={disabled} options={[
+    { value: 'device', label: t('端末内AI') },
+    { value: 'api', label: t('外部API（Claude）') },
+  ]} />;
 }
 
 export function DeviceAiUnavailable({ recheck }: { recheck: () => void }) {

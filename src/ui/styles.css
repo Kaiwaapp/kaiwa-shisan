@@ -259,11 +259,8 @@ html, body { overscroll-behavior-y: none; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 2px 8px; min-height: 28px; }
 .toolbar .count { margin: 0; }
 .section-title.inline { margin: 0; }
-.sort { position: relative; display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; font-weight: 600; }
-.sort select {
-  -webkit-appearance: none; appearance: none; border: none; background: transparent;
-  color: var(--accent); font-size: 13px; font-weight: 600; padding: 4px 0; text-align: right; cursor: pointer;
-}
+.sort { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; min-height: 32px; color: var(--accent); font-size: 13px; font-weight: 600; }
+.sort-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .select {
   -webkit-appearance: none; appearance: none; font-size: 16px; padding: 9px 30px 9px 12px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--surface) no-repeat right 10px center / 10px
@@ -291,8 +288,6 @@ html, body { overscroll-behavior-y: none; }
 .crumbs .link { font-size: 13px; padding: 2px 0; }
 .crumbs .sep { color: var(--muted); margin: 0 6px; }
 .crumbs .here { color: var(--muted); font-weight: 600; }
-.sort { flex-direction: row-reverse; }
-.sort select { text-align-last: right; }
 .reading { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .load-more { text-align: center; padding: 14px 0 4px; }
 .load-more .link { font-size: 14px; }
@@ -497,6 +492,15 @@ body.dragging { cursor: grabbing; }
 .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 .row-input { display: flex; gap: 8px; }
 .row-input input { flex: 1; min-width: 0; }
+.choice-field { min-inline-size: 0; padding: 0; border: 0; margin: 0; }
+.choice-field > :is(legend, label) { display: block; padding: 0; margin: 0 2px 4px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.choice-options { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.choice-option { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; font-size: 15px; cursor: pointer; }
+.choice-option span { overflow-wrap: anywhere; }
+.choice-option input { width: 19px; height: 19px; margin: 0; accent-color: var(--accent); flex: none; }
+.choice-option:has(input:disabled) { cursor: default; opacity: .55; }
+.choice-search { width: 100%; margin-bottom: 6px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 16px; }
+.choice-field > select.block { width: 100%; max-width: 100%; }
 .toggle.toggle-main { font-weight: 700; }
 .toggle.main { font-weight: 700; padding-bottom: 0; } /* 画面全体の .main の余白が付かないように */
 .sub-toggles {
@@ -601,13 +605,12 @@ body.dragging { cursor: grabbing; }
 .img-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .img-viewer-close { position: absolute; top: calc(var(--safe-t) + 10px); right: 12px; background: rgba(255,255,255,.15); color: #fff; border: none; border-radius: 16px; padding: 6px 14px; font-size: 15px; }
 .img-count { font-size: 12px; color: var(--muted); }
-/* 件数と並べ替えは1行。iPhoneでは並べ替えのselectが16px固定で一番長い選択肢の幅まで広がるので幅の上限を付ける */
+/* 件数と並べ替えは1行。幅が狭いときは並べ替えのラベルを詰める。 */
 .toolbar .count { flex: none; }
 /* 件数は省略せず、幅の調整は並べ替えの選択欄に任せる。 */
 .entry-toolbar .count { overflow: visible; text-overflow: clip; }
 .entry-toolbar .sort { margin-inline-start: auto; }
-.sort { min-width: 0; }
-.sort select { max-width: 11em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
 /* 設定のカテゴリ(人・タグ)の欄の小見出し */
 .panel-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
 .toggle.small-toggle { font-size: 14px; margin: 2px 0 4px; }

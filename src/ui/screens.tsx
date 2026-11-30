@@ -11,6 +11,7 @@ import { folderDescendants, folderPath, foldersOf } from '../core/store';
 import { Crumbs, FoldHeader, FolderEdit, FolderRows, FolderSelect, TitleIcons, useFold, UpButton, makeDeepCount, rootHref } from './folders';
 import { PressHint, reorderProps, SelectButton, SelectionBar, toast, useInteract, usePress, useReorderList, SelectMark, type ItemRef } from './interact';
 import type { Folder } from '../core/types';
+import { ChoiceField } from './ChoiceField';
 import { EntryList, EntryPreview, FavToggle, Header, LoadMore, SearchBox, SortSelect, useIncremental } from './components';
 import { currentLang, t } from '../i18n';
 export { folderChoices } from './folders';
@@ -564,12 +565,10 @@ function MergeBox({ kind, id, name }: { kind: 'person' | 'topic'; id: ID; name: 
       <p className="muted small">
         {t(kind === 'person' ? '同じ人を別名で登録してしまったときに、1つにまとめます。' : '同じタグを別名で登録してしまったときに、1つにまとめます。')}
       </p>
-      <select className="select block" value={target} onChange={(e) => setTarget(e.target.value)}>
-        <option value="">{t('統合先を選ぶ')}</option>
-        {list.map((x) => (
-          <option key={x.id} value={x.id}>{p}{x.name}</option>
-        ))}
-      </select>
+      <ChoiceField label={t('統合先を選ぶ')} value={target} onChange={setTarget} options={[
+        { value: '', label: t('未選択') },
+        ...list.map(({ id, name }) => ({ value: id, label: p + name })),
+      ]} />
       <button className="btn block" disabled={!target} onClick={run}>
         {targetName ? t('「{name}」に統合する', { name: p + targetName }) : t('統合する')}
       </button>
@@ -666,10 +665,7 @@ export function PersonScreen({ id }: { id: ID }) {
             <RelationPicker value={prel} onChange={setPrel} />
             <button className="link small-link muted" onClick={() => go('/settings/relations')}>{t('選択肢を変える ›')}</button>
           </section>}
-          {feat.folders && <section className="field">
-            <label>{t('フォルダ')}</label>
-            <FolderSelect scope="person" value={pfolder} onChange={setPfolder} />
-          </section>}
+          {feat.folders && <FolderSelect scope="person" value={pfolder} onChange={setPfolder} />}
           {feat.groups && <section className="field">
             <label>{t('グループ（いくつでも）')}</label>
             <GroupToggles value={pgroups} onChange={setPgroups} />
@@ -793,10 +789,7 @@ export function TopicScreen({ id }: { id: ID }) {
               <input value={reading} onChange={(e) => setReading(e.target.value)} placeholder={t('例：りょこう')} />
             </section>
           )}
-          {feat.folders && <section className="field">
-            <label>{t('フォルダ')}</label>
-            <FolderSelect scope="topic" value={tfolder} onChange={setTfolder} />
-          </section>}
+          {feat.folders && <FolderSelect scope="topic" value={tfolder} onChange={setTfolder} />}
           <button className="btn primary block" disabled={!name.trim() || !tdirty} onClick={saveTopic}>
             {t('保存')}
           </button>
