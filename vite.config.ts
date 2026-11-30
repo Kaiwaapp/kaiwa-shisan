@@ -38,7 +38,15 @@ export default defineConfig({
           },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,webp}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png,svg,webp}'],
+        runtimeCaching: [{
+          urlPattern: ({ url, sameOrigin }: { url: URL; sameOrigin: boolean }) =>
+            sameOrigin && /\/ort-wasm-simd-threaded-[\w-]+\.(?:mjs|wasm)$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'voice-runtime', expiration: { maxEntries: 4 } },
+        }],
+      },
     }),
   ],
   test: { environment: 'node' },

@@ -21,7 +21,7 @@ export function saveVoiceSchedule(settings: VoiceSchedule) {
   dispatchEvent(new Event(voiceScheduleEvent));
 }
 
-type VoiceProgress = { id: string; phase: 'decoding' | 'model' | 'transcribing' };
+type VoiceProgress = { id: string; phase: 'decoding' | 'model' | 'transcribing'; percent?: number };
 let progress: VoiceProgress | null = null;
 let running = false;
 export const voiceProgress = () => progress;
@@ -36,19 +36,41 @@ class VoiceError extends Error {
 }
 
 async function decode(blob: Blob) {
+  const bytes = await blob.arrayBuffer();
+  const AudioDecoder = window.OfflineAudioContext ??
+    (window as Window & { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+  if (!AudioDecoder) throw new VoiceError('audio');
+
+  const decodeAt = (rate: number) => new Promise<AudioBuffer>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new VoiceError('audio')), 20_000);
+    const done = (complete: () => void) => { clearTimeout(timer); complete(); };
+    try {
+      const context = new AudioDecoder(1, 128, rate);
+      void context.decodeAudioData(bytes.slice(0),
+        (decoded) => done(() => resolve(decoded)),
+        (error) => done(() => reject(error)),
+      )?.catch((error) => done(() => reject(error)));
+    } catch (error) { done(() => reject(error)); }
+  });
   let buffer: AudioBuffer;
-  try {
-    const context = new OfflineAudioContext(1, 1, sampleRate);
-    buffer = await context.decodeAudioData(await blob.arrayBuffer());
-  } catch {
-    throw new VoiceError('audio');
+  try { buffer = await decodeAt(sampleRate); }
+  catch {
+    try { buffer = await decodeAt(44_100); }
+    catch { throw new VoiceError('audio'); }
   }
   if (buffer.duration > maxSeconds) throw new VoiceError('duration');
-  if (buffer.numberOfChannels === 1) return new Float32Array(buffer.getChannelData(0));
-  const mono = new Float32Array(buffer.length);
+
+  const ratio = buffer.sampleRate / sampleRate;
+  const mono = new Float32Array(Math.floor(buffer.length / ratio));
   for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
     const samples = buffer.getChannelData(channel);
-    for (let i = 0; i < mono.length; i++) mono[i] += samples[i] / buffer.numberOfChannels;
+    for (let i = 0; i < mono.length; i++) {
+      const position = i * ratio;
+      const index = Math.floor(position);
+      const fraction = position - index;
+      const sample = samples[index] + ((samples[index + 1] ?? samples[index]) - samples[index]) * fraction;
+      mono[i] += sample / buffer.numberOfChannels;
+    }
   }
   return mono;
 }
@@ -57,7 +79,7 @@ function transcribe(worker: Worker, samples: Float32Array<ArrayBuffer>, id: stri
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => reject(new VoiceError('recognition')), workerTimeout);
     worker.onmessage = ({ data }: MessageEvent<VoiceResult>) => {
-      if (data.phase === 'model' || data.phase === 'transcribing') setProgress({ id, phase: data.phase });
+      if (data.phase === 'model' || data.phase === 'transcribing') setProgress({ id, phase: data.phase, percent: data.percent });
       if (data.phase === 'done') { clearTimeout(timer); resolve(data.text); }
       if (data.phase === 'error') { clearTimeout(timer); reject(new VoiceError(data.failure)); }
     };
@@ -67,17 +89,17 @@ function transcribe(worker: Worker, samples: Float32Array<ArrayBuffer>, id: stri
   });
 }
 
-export async function runVoiceQueue(store: Store, automatic = false) {
-  if (running) return;
+export async function runVoiceQueue(store: Store, automatic = false, retryId?: string) {
+  if (running) return false;
   const run = async () => {
-    if (running) return;
+    if (running) return false;
     running = true;
     let worker: Worker | undefined;
     try {
       const settings = voiceSchedule();
-      if (automatic && (!settings.enabled || document.hidden)) return;
+      if (automatic && (!settings.enabled || document.hidden)) return false;
       const due = automatic ? latestVoiceRun(new Date(), settings.time) : Infinity;
-      const jobs = (await store.listVoiceJobs()).filter(({ audio, failure, addedAt }) => audio && !failure && addedAt <= due)
+      const jobs = (await store.listVoiceJobs()).filter(({ id, audio, failure, addedAt }) => audio && (retryId ? id === retryId : !failure && addedAt <= due))
         .sort((a, b) => a.addedAt - b.addedAt);
       for (const job of jobs) {
         try {
@@ -100,6 +122,7 @@ export async function runVoiceQueue(store: Store, automatic = false) {
           if (failure === 'model') break;
         }
       }
+      return jobs.length > 0;
     } finally {
       worker?.terminate();
       running = false;
@@ -107,6 +130,6 @@ export async function runVoiceQueue(store: Store, automatic = false) {
     }
   };
 
-  if ('locks' in navigator) await navigator.locks.request('kaiwa-voice-queue', { ifAvailable: true }, (lock) => lock ? run() : undefined);
-  else await run();
+  if (navigator.locks) return navigator.locks.request('kaiwa-voice-queue', { ifAvailable: true }, (lock) => lock ? run() : false);
+  return run();
 }

@@ -22,7 +22,8 @@ import { useFeatures } from './features';
 import { AdBanner } from './ads';
 import { Icon, type IconName } from './icons';
 import { EventEditor, ScheduleScreen, TodoEditor, useScheduleBadge } from './schedule';
-import type { AiTool, Consultation } from './ConsultScreen';
+import type { Consultation } from './ConsultScreen';
+import { AI_TOOLS } from './aiTools';
 import { useVoiceScheduler } from './voiceJobs';
 
 // 取り込み画面は開いたときだけ読み込む(普段の起動を重くしない)
@@ -112,7 +113,7 @@ function Shell() {
   const fitRef = useFitRef();
   const [head, sub] = path;
   const aiPath = head === 'ai' || head === 'consult';
-  const requestedTool = sub && ['reply', 'search', 'practice', 'voice', 'chat'].includes(sub) ? sub as AiTool : undefined;
+  const requestedTool = AI_TOOLS.find(({ id }) => id === sub)?.id ?? (head === 'consult' ? 'reply' : undefined);
   const reply = useRef<{ key: string; draft: ImportDraft } | null>(null);
   const [consultation, setConsultation] = useState<Consultation>({ conversation: '', topicId: null, reply: null });
   const openReply = (draft: ImportDraft) => {

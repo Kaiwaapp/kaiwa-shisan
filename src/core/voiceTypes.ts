@@ -12,7 +12,7 @@ export interface VoiceJob {
 }
 
 export type VoiceResult =
-  | { phase: 'model' | 'transcribing' }
+  | { phase: 'model' | 'transcribing'; percent?: number }
   | { phase: 'done'; text: string }
   | { phase: 'error'; failure: VoiceFailure };
 

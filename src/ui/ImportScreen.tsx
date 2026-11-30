@@ -1,4 +1,5 @@
 // 他のアプリから取り込む画面(試作)。App.tsx から遅延読み込みされるので、普段の起動には影響しない。
+import { CHAT_AI_LABEL } from './aiTools';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   aiToDrafts, guessSelf, guessSplit, keepKnownReplyTags, lineToDrafts, parseAiExport, parseLine, parseReplyDrafts, textToDrafts,
@@ -132,13 +133,12 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
       includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
-  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('チャットAIに渡す') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
+  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t(CHAT_AI_LABEL) : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
 
   return (
     <div className={embedded ? 'ai-tool import' : 'screen import'}>
-      {embedded ? <div className="ai-tool-heading">
-        <h2 className="ai-tool-title">{t('チャットAIに渡す')}</h2>
-        {step === 'preview' && <button className="link small-link" type="button" onClick={onBack}>{t('入力に戻る')}</button>}
+      {embedded ? step === 'preview' && <div className="ai-tool-heading">
+        <button className="link small-link" type="button" onClick={onBack}>{t('入力に戻る')}</button>
       </div> : <Header title={title} left={<button className="link" onClick={onBack}>‹ {!directReply && (step === 'source' || step === 'done') ? t('設定') : t('戻る')}</button>} />}
       {step === 'source' && <SourceStep onPick={pick} />}
       {step === 'input' && isAi(source) && (
@@ -153,7 +153,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
       {step === 'input' && source === 'reply' && (
         <div className="form">
           <div className="reply-flow">
-            <p>{t('返信の相談、話題の検索、保存など、チャットAIに頼みたい工程を選べます。')}</p>
+            <p>{t('ChatGPTなどに渡す依頼文を作れます。話題検索や返信の相談を頼み、返ってきた返信案を取り込めます。')}</p>
             <button type="button" className="link small-link" onClick={() => go('/settings/examples')}>{t('活用例を見る')}</button>
           </div>
           <section className="reply-prompt-settings">
@@ -304,7 +304,7 @@ function SourceStep({ onPick }: { onPick: (s: Source) => void }) {
   return (
     <div className="form">
       <p className="muted small pad">{t('今まで使っていたアプリの内容を、話題としてまとめて取り込めます。取り込む前に内容を確認・修正できます。')}</p>
-      <button className="btn block" type="button" onClick={() => consultTab ? go('/ai/chat') : onPick('reply')}>{t('チャットAIに渡す')}</button>
+      <button className="btn block" type="button" onClick={() => consultTab ? go('/ai/chat') : onPick('reply')}>{t(CHAT_AI_LABEL)}</button>
       <div className="form">
         <button className="btn block" type="button" onClick={() => go(consultTab ? '/ai/voice' : '/import/voice')}>{t('録音の文字起こし')}</button>
         <button className="btn block" type="button" onClick={() => go('/import/people')}>{t('LINEなどから相手を取り込む')}</button>

@@ -10,7 +10,10 @@
 .local-topic-results li > .link { width: 100%; min-width: 0; text-align: start; overflow-wrap: anywhere; }
 .local-topic-results li > .link > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.consult-tabs .seg-wide button { flex: 1 0 auto; min-width: min-content; padding-inline: 3px; font-size: 12px; white-space: nowrap; }
-.consult-tabs .seg-wide { overflow-x: auto; }
-.ai-tool-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ai-tool-title { font-size: 16px; margin: 0 0 10px; }
+.ai-menu li + li { border-top: 1px solid var(--line); }
+.ai-menu-item { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 65px; padding: 11px 12px; text-align: start; }
+.ai-menu-item:active { background: var(--bg); }
+.ai-menu-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 19px; }
+.ai-menu-copy { display: grid; gap: 2px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.ai-menu-copy small { color: var(--muted); font-size: 12px; }
+.ai-tool-heading { display: flex; justify-content: flex-start; margin-bottom: 8px; }

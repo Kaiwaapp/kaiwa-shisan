@@ -1,3 +1,4 @@
+import { CHAT_AI_LABEL } from './aiTools';
 import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { autoFocusRef } from './focus';
 import { PersonProfileSection } from './profile';
@@ -33,8 +34,8 @@ function ReplyImportShortcut() {
   if (!replyShortcut || sel.active) return null;
   return (
     <button type="button" className="reply-import-shortcut" onClick={() => go(consultTab ? '/ai/chat' : '/import/reply')}>
-      <Icon name="reply" />
-      <span>{t('チャットAIに渡す')}</span>
+      <Icon name="external" />
+      <span>{t(CHAT_AI_LABEL)}</span>
     </button>
   );
 }
