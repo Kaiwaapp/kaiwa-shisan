@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply } from '../core/ai';
+import { generateDeviceReplies } from '../core/deviceReplies';
 import type { ImportDraft } from '../core/importers';
 import { entryLabel, newId, today } from '../core/types';
 import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
+import { AiProviderPicker, useAiProvider } from './AiProvider';
 import { Header } from './components';
 import { useFeatures } from './features';
-import { go, useData } from './hooks';
+import { go, useData, usePref } from './hooks';
 import { copyText } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
 import './consult.css';
@@ -15,6 +17,8 @@ export interface Consultation {
   conversation: string;
   topicId: string | null;
   reply: string | null;
+  suggestions?: ImportDraft[];
+  selected?: ImportDraft;
 }
 
 export default function ConsultScreen({ consultation, setConsultation, onOpenReply }: {
@@ -27,24 +31,36 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [ai] = useAiSettings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { provider, choose, deviceReady } = useAiProvider();
+  const [guidance, setGuidance] = useState('');
+  const [situation, setSituation] = usePref<'on' | 'off'>('consult:include-situation', 'off');
+  const [newTags, setNewTags] = usePref<'on' | 'off'>('consult:allow-new-tags', 'off');
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
-  const { conversation, reply, topicId } = consultation;
+  const { conversation, reply, topicId, suggestions = [], selected } = consultation;
   const topic = data.entries.find((entry) => entry.id === topicId);
   const ready = ai.enabled && !!ai.apiKey.trim();
 
-  const generate = async () => {
-    if (request.current || !ready || !conversation.trim()) return;
+  const generate = async (device: boolean) => {
+    if (request.current || !(device ? deviceReady : ready) || !conversation.trim()) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setError('');
     try {
       const reference = topic && { title: topic.title ?? '', text: topic.text };
-      const text = await draftConsultReply(ai.apiKey, conversation.trim(), reference, controller.signal);
-      if (!controller.signal.aborted) setConsultation((draft) => ({ ...draft, reply: text }));
+      if (device) {
+        const drafts = await generateDeviceReplies({ conversation: conversation.trim(), guidance: guidance.trim(), topic: reference,
+          knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on' }, controller.signal);
+        if (controller.signal.aborted) return;
+        setConsultation((draft) => ({ ...draft, suggestions: drafts, selected: drafts[0], reply: drafts[0].text }));
+      } else {
+        const text = await draftConsultReply(ai.apiKey, [conversation.trim(), guidance.trim()].filter(Boolean).join('\n\n'), reference, controller.signal);
+        if (controller.signal.aborted) return;
+        setConsultation((draft) => ({ ...draft, suggestions: undefined, selected: undefined, reply: text }));
+      }
     } catch (error) {
-      if (!controller.signal.aborted) setError(aiErrorMessage(error));
+      if (!controller.signal.aborted) setError(device ? t('端末内で返信案を作れませんでした。少し待ってから再試行してください。') : aiErrorMessage(error));
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -54,12 +70,14 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const openEditor = () => {
     const text = reply?.trim();
     if (!text) return;
-    onOpenReply({ key: newId(), include: true, title: '', text, speaker: 'self', talkedOn: today(), people: [], topics: [] });
+    onOpenReply({ key: newId(), include: true, title: '', talkedOn: today(), people: [], topics: [],
+      ...selected, text, speaker: 'self' });
   };
 
   return (
     <div className="screen">
-      <Header title={t('相談')} />
+      <Header title={t('相談')} right={<button className="link" type="button"
+        onClick={() => go(topic ? '/practice/' + encodeURIComponent(topic.id) : '/practice')}>{t('会話練習')}</button>} />
       <div className="form">
         <label className="field">
           {t('相手のメッセージや相談したいこと')}
@@ -74,18 +92,33 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
           onPick={(id) => setConsultation((draft) => ({ ...draft, topicId: id }))} />
         <section className="panel form consult-panel">
           <h2>{t('返信を考える')}</h2>
+          <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
           {topic && <div className="consult-actions">
             <p className="muted small">{t('参考にする話題：{name}', { name: entryLabel(topic) })}</p>
             <button className="link small-link" type="button" disabled={busy}
               onClick={() => setConsultation((draft) => ({ ...draft, topicId: null }))}>{t('外す')}</button>
           </div>}
-          {ready ? (
+          <label className="field">
+            {t('伝えたいこと・返事の雰囲気（任意）')}
+            <input type="text" maxLength={500} disabled={busy} value={guidance}
+              onChange={(event) => setGuidance(event.target.value)} />
+          </label>
+          {provider === 'device' && (deviceReady ? <>
+            <p className="muted small">{t('端末内で返信案を作れます。初回はブラウザがAIモデルを準備します。')}</p>
+            <label className="toggle"><input type="checkbox" checked={situation === 'on'} disabled={busy}
+              onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
+            <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
+              onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
+            <div className="consult-actions"><button type="button" className="btn small primary"
+              disabled={busy || !conversation.trim()} onClick={() => generate(true)}>{t('端末内で返信案を作る')}</button></div>
+          </> : <p className="muted small">{deviceReady === false
+            ? t('このブラウザでは端末内で返信案を作れません。') : t('読み込み中…')}</p>)}
+          {provider === 'api' && (ready ? (
             <>
               <p className="muted small">{t('入力した会話と選んだ話題をClaudeに送ります。APIの利用料がかかります。')}</p>
               <div className="consult-actions">
-                <button className="btn small primary" type="button" onClick={generate}
+                <button className="btn small primary" type="button" onClick={() => generate(false)}
                   disabled={busy || !conversation.trim()}>{t('返信案を作る')}</button>
-                {busy && <span className="muted small" role="status">{t('返信案を作成中…')}</span>}
               </div>
             </>
           ) : (
@@ -95,8 +128,15 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
                 <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>
               </div>
             </>
-          )}
+          ))}
+          {busy && <span className="muted small" role="status">{t('返信案を作成中…')}</span>}
           {error && <p className="ai-msg error" role="alert">{error}</p>}
+          {suggestions.length > 1 && <div className="consult-actions">
+            {suggestions.map((draft, i) => <button className={selected?.key === draft.key ? 'btn small primary' : 'btn small'} type="button" key={draft.key} disabled={busy}
+              aria-pressed={selected?.key === draft.key} onClick={() => {
+                setConsultation((saved) => ({ ...saved, selected: draft, reply: draft.text }));
+              }}>{t('返信案 {n}', { n: i + 1 })}</button>)}
+          </div>}
           {reply !== null && (
             <>
               <label className="field">

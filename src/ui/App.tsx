@@ -25,6 +25,7 @@ import type { Consultation } from './ConsultScreen';
 // 取り込み画面は開いたときだけ読み込む(普段の起動を重くしない)
 const ImportScreen = lazy(() => import('./ImportScreen'));
 const ConsultScreen = lazy(() => import('./ConsultScreen'));
+const PracticeScreen = lazy(() => import('./PracticeScreen'));
 // 操作ガイドと活用例は開いたときだけ読み込む
 const GuideScreen = lazy(() => import('./GuideScreen'));
 
@@ -186,6 +187,11 @@ function Shell() {
       <ConsultScreen consultation={consultation} setConsultation={setConsultation} onOpenReply={openReply} />
     </Suspense>;
   }
+  else if (head === 'practice') {
+    screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}>
+      <PracticeScreen key={sub ?? ''} initialTopicId={sub} fromEditor={query.get('from') === 'editor'} />
+    </Suspense>;
+  }
   else if (head === 'settings' && sub === 'profile') screen = <ProfileFieldsScreen />;
   else if (head === 'settings' && sub === 'relations') screen = <RelationsScreen />;
   else if (head === 'settings' && (sub === 'guide' || sub === 'examples')) {
@@ -213,12 +219,12 @@ function Shell() {
 
   const homeTab = head === 'f' || head === 'all' || head === 'fav' || head === 'trash'
     || (head === 'schedule' && !feat.schedule) || (head === 'consult' && !feat.consultTab);
-  const tab = homeTab ? '' : head === 'import' ? 'settings' : (head ?? '');
+  const tab = homeTab ? '' : head === 'import' ? 'settings' : head === 'practice' ? (feat.consultTab ? 'consult' : '') : (head ?? '');
   const onSchedule = head === 'schedule' && feat.schedule;
   const onTodo = onSchedule && sub === 'todo' && feat.todo;
   const fabLabel = head === 'people' ? t('人を追加') : head === 'topics' ? t('タグを追加') : onTodo ? t('ToDoを追加') : onSchedule ? t('予定を追加') : t('話題を追加');
   const showFab = !selecting && head !== 'settings' && head !== 'import' && head !== 'organize' && head !== 'trash'
-    && !(head === 'consult' && feat.consultTab) && (!sub || onSchedule || head === 'f' || sub === 'f' || sub === 'all' || sub === 'fav');
+    && head !== 'practice' && !(head === 'consult' && feat.consultTab) && (!sub || onSchedule || head === 'f' || sub === 'f' || sub === 'all' || sub === 'fav');
 
   // 人タブ・タグタブでは人／タグを追加(開いているフォルダに入れる)。話題の追加は話題タブと各詳細画面の＋から
   const inFolder = sub === 'f' && third ? `?folder=${third}` : '';

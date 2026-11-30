@@ -15,6 +15,20 @@ const fresh = async () => {
 };
 
 describe('Store', () => {
+  it('会話練習のメモだけを追記し、同じメモの再保存や削除済み話題への保存を防ぐ', async () => {
+    const store = await fresh();
+    const entry = await store.saveEntry({
+      title: '駅前のカフェ', text: '駅の近くで見つけたお店', memo: '既存のメモ',
+      personIds: [], topicIds: [], talkedOn: '2026-11-29', favorite: true,
+    });
+    const note = '会話練習のメモ\nおすすめありますか？\n\n私はプリンが好きです。';
+    expect(await store.appendEntryMemo(entry.id, note)).toBe(true);
+    expect(await store.appendEntryMemo(entry.id, note)).toBe(true);
+    expect(store.snapshot.entries).toEqual([{ ...entry, memo: '既存のメモ\n\n' + note, updatedAt: expect.any(Number) }]);
+    await store.deleteEntry(entry.id);
+    expect(await store.appendEntryMemo(entry.id, '新しいメモ')).toBe(false);
+  });
+
   it('記録・ゴミ箱・添付画像を一括削除し、読み直しても復活しない', async () => {
     const repo = new IdbRepository('test-' + n++);
     const store = new Store(repo);

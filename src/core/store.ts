@@ -210,6 +210,18 @@ export class Store {
     return entry;
   }
 
+  async appendEntryMemo(id: ID, addition: string): Promise<boolean> {
+    const entry = this.snap.entries.find((entry) => entry.id === id);
+    const block = addition.trim();
+    if (!entry || !block) return false;
+    if (entry.memo && ('\n\n' + entry.memo + '\n\n').includes('\n\n' + block + '\n\n')) return true;
+    const memo = [entry.memo?.trimEnd(), block].filter(Boolean).join('\n\n');
+    const updated = { ...entry, memo, updatedAt: Date.now() };
+    delete updated.sample;
+    await this.putEntries([updated]);
+    return true;
+  }
+
   async unlinkEntry(entryId: ID, link: { kind: 'person' | 'topic'; id: ID }): Promise<boolean> {
     const entry = this.data.entries.find((e) => e.id === entryId && !e.deletedAt);
     if (!entry) return false;
