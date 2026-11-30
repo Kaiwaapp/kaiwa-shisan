@@ -1,5 +1,6 @@
+import { currentLang } from '../i18n';
 import type { Store } from './store';
-import { latestVoiceRun, parseVoiceSchedule, voiceScheduleKey, type VoiceFailure, type VoiceResult, type VoiceSchedule } from './voiceTypes';
+import { latestVoiceRun, parseVoiceSchedule, voiceScheduleKey, type VoiceFailure, type VoiceLanguage, type VoiceRequest, type VoiceResult, type VoiceSchedule } from './voiceTypes';
 
 export const voiceScheduleEvent = 'kaiwa-voice-schedule';
 export const voiceProgressEvent = 'kaiwa-voice-progress';
@@ -75,7 +76,7 @@ async function decode(blob: Blob) {
   return mono;
 }
 
-function transcribe(worker: Worker, samples: Float32Array<ArrayBuffer>, id: string) {
+function transcribe(worker: Worker, request: VoiceRequest, id: string) {
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => reject(new VoiceError('recognition')), workerTimeout);
     worker.onmessage = ({ data }: MessageEvent<VoiceResult>) => {
@@ -84,12 +85,12 @@ function transcribe(worker: Worker, samples: Float32Array<ArrayBuffer>, id: stri
       if (data.phase === 'error') { clearTimeout(timer); reject(new VoiceError(data.failure)); }
     };
     worker.onerror = () => { clearTimeout(timer); reject(new VoiceError('model')); };
-    try { worker.postMessage(samples, [samples.buffer]); }
+    try { worker.postMessage(request, [request.samples.buffer]); }
     catch { clearTimeout(timer); reject(new VoiceError('recognition')); }
   });
 }
 
-export async function runVoiceQueue(store: Store, automatic = false, retryId?: string) {
+export async function runVoiceQueue(store: Store, automatic = false, retryId?: string, preferredLanguage?: VoiceLanguage) {
   if (running) return false;
   const run = async () => {
     if (running) return false;
@@ -106,8 +107,9 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
           setProgress({ id: job.id, phase: 'decoding' });
           const samples = await decode(job.audio!);
           worker ??= new Worker(new URL('./voiceTranscribe.worker.ts', import.meta.url), { type: 'module' });
-          const transcript = await transcribe(worker, samples, job.id);
-          const draft = { ...job, transcript, audio: undefined, failure: undefined };
+          const language = preferredLanguage ?? job.language ?? currentLang();
+          const transcript = await transcribe(worker, { samples, language }, job.id);
+          const draft = { ...job, language, transcript, audio: undefined, failure: undefined };
           if (await store.updateVoiceJob(draft) && automatic && voiceSchedule().autoSave) {
             try { await store.saveVoiceDraft(draft); }
             catch { await store.updateVoiceJob({ ...draft, failure: 'save' }); }

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { maxVoiceBytes, runVoiceQueue, saveVoiceSchedule, voiceProgress, voiceProgressEvent, voiceSchedule } from '../core/voiceQueue';
 import { isVoiceFile, voiceFileAccept } from '../core/voiceFile';
+import { repeatingTranscript } from '../core/voiceQuality';
 import { newId, today } from '../core/types';
-import type { VoiceFailure, VoiceJob, VoiceSchedule } from '../core/voiceTypes';
-import { t } from '../i18n';
+import type { VoiceFailure, VoiceJob, VoiceLanguage, VoiceSchedule } from '../core/voiceTypes';
+import { currentLang, t } from '../i18n';
 import { ChoiceField } from './ChoiceField';
 import { Header } from './components';
 import { useVoiceJobs } from './voiceJobs';
-import { back, useData, useStore } from './hooks';
+import { back, useData, usePref, useStore } from './hooks';
 import { toast } from './interact';
 
 const failures: Record<VoiceFailure, string> = {
@@ -17,12 +18,14 @@ const failures: Record<VoiceFailure, string> = {
   recognition: '文字起こしに失敗しました。短く分けるか、もう一度お試しください。',
   empty: '音声から文章を見つけられませんでした。',
   save: '話題に保存できませんでした。内容を確認して保存してください。',
+  quality: '言語が合わないか、同じ文の繰り返しが多いため文字起こしを止めました。録音の言語を確認して再試行してください。',
 };
 
 export default function VoiceImportScreen({ embedded = false }: { embedded?: boolean }) {
   const store = useStore();
   const { people } = useData();
   const { jobs, error: loadError } = useVoiceJobs();
+  const [language, setLanguage] = usePref<VoiceLanguage>('voice:language', currentLang());
   const [config, setConfig] = useState(voiceSchedule);
   const [progress, setProgress] = useState(voiceProgress);
   const [error, setError] = useState('');
@@ -61,7 +64,7 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
       }
       if (accepted.length) await store.addVoiceJobs(accepted.map((file) => ({
         id: newId(), title: file.name.replace(/\.[^.]+$/, ''), talkedOn: today(new Date(file.lastModified || now)),
-        addedAt: now, audio: file,
+        addedAt: now, audio: file, language,
       })));
       if (issues.size) setError([...issues].join(' '));
     } catch { setError(t('録音を追加できませんでした。空き容量を確認してください。')); }
@@ -72,7 +75,7 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
     setStarting(true);
     setError('');
     try {
-      if (!await runVoiceQueue(store, false, retryId)) {
+      if (!await runVoiceQueue(store, false, retryId, language)) {
         setError(t('処理できる録音がありません。別のタブで処理中の場合は、終了してからお試しください。'));
       }
     } catch { setError(t('録音を処理できませんでした。もう一度お試しください。')); }
@@ -94,10 +97,12 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
           </label>
           <p className="muted small">{t('ボイスメモは「共有」から「ファイルに保存」して、ここで選びます。1件10分・40MBまでです。')}</p>
           {error && <p className="ai-msg error" role="alert">{error}</p>}
-          <p className="muted small">{t('初回はWhisperモデルをダウンロードします。音声と文字起こしはこの端末内で処理します。')}</p>
+          <p className="muted small">{t('初回は文字起こしモデルを約80MBダウンロードします。音声は端末内で処理します。')}</p>
         </section>
         <section className="panel form">
           <h2>{t('読み込んだ録音')}</h2>
+          <ChoiceField label={t('録音の言語')} value={language} onChange={setLanguage} disabled={starting || !!progress}
+            options={[{ value: 'ja', label: t('日本語') }, { value: 'en', label: t('英語') }, { value: 'auto', label: t('自動判定') }]} />
           <button className="btn small primary" type="button" disabled={adding || starting || !!progress || !ready} onClick={() => void process()}>
             {t('今すぐ文字起こし')}
           </button>
@@ -141,6 +146,7 @@ function VoiceItem({ job, people, progress, busy, onRetry }: {
   const [error, setError] = useState('');
   const text = edited ?? job.transcript ?? '';
   const phase = progress?.phase;
+  const suspect = !!text && repeatingTranscript(text);
   const act = async (action: () => Promise<unknown>) => {
     setSaving(true);
     setError('');
@@ -162,7 +168,8 @@ function VoiceItem({ job, people, progress, busy, onRetry }: {
       <label className="field">{t('最初に話した日')}<input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></label>
       {people.length > 0 && <ChoiceField label={t('話した相手')} value={personId} onChange={setPersonId}
         options={[{ value: '', label: t('未設定') }, ...people.map(({ id, name }) => ({ value: id, label: name }))]} />}
-      <button className="btn small primary" type="button" disabled={saving || busy || !text.trim() || !day}
+      {suspect && <p className="ai-msg error" role="alert">{t('同じ文が繰り返されています。本文を直すか、元の録音を追加し直してください。')}</p>}
+      <button className="btn small primary" type="button" disabled={saving || busy || !text.trim() || !day || suspect}
         onClick={() => void act(async () => {
           if (!await store.saveVoiceDraft({ ...job, title, transcript: text, talkedOn: day, personId })) throw new Error('Voice draft missing');
           toast(t('保存しました'));

@@ -733,7 +733,6 @@ html.kb-open .ad-banner { display: none; }
 .field.row .time-range input { min-width: 0; width: 8.5em; display: inline-block; }
 
 /* ---- ToDo ---- */
-.entry-view-switch { margin-bottom: 7px; }
 .seg-wide { display: flex; margin: 0 0 12px; }
 .seg-wide button { flex: 1 1 0; min-width: 0; min-height: 44px; }
 .person-detail-tabs .seg-wide button { padding-inline: 4px; }
@@ -837,3 +836,7 @@ html.kb-open .ad-banner { display: none; }
 .field input.voice-time { display: block; appearance: none; inline-size: min(100%, 10rem); min-inline-size: 0; min-height: 44px; text-align: start; }
 .voice-time::-webkit-date-and-time-value { text-align: start; }
 .field input.voice-file { max-inline-size: 100%; min-inline-size: 0; }
+
+.entry-calendar-toggle { min-width: 32px; color: var(--accent); font-size: 18px; }
+.topic-header-actions { display: inline-flex; align-items: center; gap: 6px; }
+.topic-options { color: var(--accent); min-width: 34px; font-size: 22px; }

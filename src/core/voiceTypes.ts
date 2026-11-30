@@ -1,4 +1,11 @@
-export type VoiceFailure = 'audio' | 'duration' | 'model' | 'recognition' | 'empty' | 'save';
+export type VoiceFailure = 'audio' | 'duration' | 'model' | 'recognition' | 'empty' | 'save' | 'quality';
+
+export type VoiceLanguage = 'ja' | 'en' | 'auto';
+
+export interface VoiceRequest {
+  samples: Float32Array<ArrayBuffer>;
+  language: VoiceLanguage;
+}
 
 export interface VoiceJob {
   id: string;
@@ -6,6 +13,7 @@ export interface VoiceJob {
   talkedOn: string;
   addedAt: number;
   personId?: string;
+  language?: VoiceLanguage;
   audio?: Blob;
   transcript?: string;
   failure?: VoiceFailure;
