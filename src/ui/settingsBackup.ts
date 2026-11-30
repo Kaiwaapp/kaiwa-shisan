@@ -5,13 +5,13 @@ import { parseReplyStyle, REPLY_STYLE_KEY, type ReplyStyle } from '../core/reply
 const FORMAT = 'kaiwa-shisan-settings';
 const PREFIX = 'kaiwa-shisan:';
 const AI_KEY = 'kaiwa.ai.v1';
-const AI_OPTIONS = ['enabled', 'ocr', 'ocrAttach', 'suggest', 'organize', 'profile'] as const;
+export const AI_OPTIONS = ['enabled', 'ocr', 'ocrAttach', 'suggest', 'organize', 'profile'] as const;
 const ENTRY_SORTS = ['manual', 'viewed', 'newest', 'oldest', 'updated'];
 const NAME_SORTS = ['manual', 'viewed', 'last', 'first', 'count', 'name'];
 
 const TOPIC_SEARCH_FITS = Array.from({ length: 101 }, (_, value) => String(value));
 
-const preferences: Record<string, readonly string[]> = {
+export const settingsPreferenceOptions: Record<string, readonly string[]> = {
   entrySort: ENTRY_SORTS,
   detailSort: ENTRY_SORTS,
   personSort: NAME_SORTS,
@@ -38,14 +38,14 @@ const preferences: Record<string, readonly string[]> = {
 };
 
 for (const key of ['known-tags', 'readings', 'situation', 'new-tags', 'saved-topics', 'only-my-topics', 'consult', 'follow-up', 'save', 'copy-link']) {
-  preferences['import:reply:' + key] = ['on', 'off'];
+  settingsPreferenceOptions['import:reply:' + key] = ['on', 'off'];
 }
 for (const source of ['reply', 'text', 'line', 'chatgpt', 'claude']) {
-  preferences['import:' + source + ':backup'] = ['on', 'off'];
-  preferences['import:' + source + ':folder-mode'] = ['new', 'existing'];
+  settingsPreferenceOptions['import:' + source + ':backup'] = ['on', 'off'];
+  settingsPreferenceOptions['import:' + source + ':folder-mode'] = ['new', 'existing'];
 }
 for (const source of ['text', 'line', 'chatgpt', 'claude']) {
-  for (const key of ['only-mine', 'short-reply']) preferences['import:' + source + ':' + key] = ['on', 'off'];
+  for (const key of ['only-mine', 'short-reply']) settingsPreferenceOptions['import:' + source + ':' + key] = ['on', 'off'];
 }
 
 type Definition = { id: string; label?: string; hidden?: boolean };
@@ -93,7 +93,7 @@ function choice(value: unknown, allowed: readonly string[]) {
 function sanitize(value: Record<string, unknown>): Settings {
   const saved = object(value.preferences) ? value.preferences : {};
   const selected: Record<string, string> = {};
-  for (const [key, allowed] of Object.entries(preferences)) {
+  for (const [key, allowed] of Object.entries(settingsPreferenceOptions)) {
     const setting = choice(saved[key], allowed);
     if (setting !== undefined) selected[key] = setting;
   }
@@ -126,7 +126,7 @@ export function makeSettingsBackup(storage: Storage) {
     profileFields: readJson(storage, PREFIX + 'profile-fields'),
     replyStyle: readJson(storage, REPLY_STYLE_KEY),
     voiceSchedule: readJson(storage, voiceScheduleKey),
-    preferences: Object.fromEntries(Object.keys(preferences).map((key) => [key, storage.getItem(PREFIX + 'pref:' + key)])),
+    preferences: Object.fromEntries(Object.keys(settingsPreferenceOptions).map((key) => [key, storage.getItem(PREFIX + 'pref:' + key)])),
   });
   return JSON.stringify({ format: FORMAT, version: 1, settings }, null, 2);
 }
@@ -165,7 +165,7 @@ export function applySettings(storage: Storage, settings: Settings, relationIds:
     [REPLY_STYLE_KEY, JSON.stringify(settings.replyStyle)],
     [voiceScheduleKey, JSON.stringify(settings.voiceSchedule)],
     [AI_KEY, JSON.stringify({ ...settings.ai, apiKey, spentYen })],
-    ...Object.keys(preferences).map((key): [string, string | undefined] => [PREFIX + 'pref:' + key, settings.preferences?.[key]]),
+    ...Object.keys(settingsPreferenceOptions).map((key): [string, string | undefined] => [PREFIX + 'pref:' + key, settings.preferences?.[key]]),
   ]);
   const previous = new Map([...changes.keys()].map((key) => [key, storage.getItem(key)]));
   const changed: string[] = [];

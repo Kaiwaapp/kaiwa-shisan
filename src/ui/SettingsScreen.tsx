@@ -55,6 +55,7 @@ export function SettingsScreen() {
           <Row label={t('有料機能（プレミアム）')} to="/settings/premium" />
           {feat.import && <Row label={t('他のアプリから取り込む')} to="/import" />}
           <Row label={t('バックアップ')} sub={last ? new Date(last).toLocaleDateString(locale()) : t('まだありません')} to="/settings/backup" />
+          <Row label={t('外部AIへの依頼文')} to="/settings/ai-preparation" />
           <Row label={t('設定のバックアップと初期化')} to="/settings/preferences" />
           <Row label={t('データの一括削除')} to="/settings/delete-data" />
         </ul>
