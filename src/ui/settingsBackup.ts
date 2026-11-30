@@ -25,7 +25,7 @@ const preferences: Record<string, readonly string[]> = {
   'consult:reply-count': ['1', '3', '5'],
   'consult:search-count': ['1', '3', '5'],
   'consult:search-mode': ['natural', 'deepen', 'explore', 'share'],
-  'consult:tab': ['reply', 'search', 'practice'],
+  'consult:tab': ['reply', 'search', 'practice', 'voice', 'chat'],
   'consult:reply-purpose': ['none', 'continue', 'connect', 'invite', 'plan', 'feelings', 'decline', 'apologize', 'thank'],
   'consult:include-situation': ['on', 'off'],
   'consult:allow-new-tags': ['on', 'off'],

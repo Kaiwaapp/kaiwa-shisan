@@ -58,8 +58,9 @@ function savedTopicsForPrompt(data: AppData, onlyMyTopics: boolean) {
   }));
 }
 
-export default function ImportScreen({ directReply, linkedReply, onOpenReply }: {
+export default function ImportScreen({ directReply, linkedReply, onOpenReply, embedded = false }: {
   directReply?: boolean;
+  embedded?: boolean;
   linkedReply?: string | null;
   onOpenReply: (draft: ImportDraft) => void;
 }) {
@@ -115,7 +116,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
   };
 
   const onBack = () => {
-    if (directReply && step !== 'preview') back('/');
+    if (directReply && step !== 'preview') back('/ai/chat');
     else if (step === 'input') setStep('source');
     else if (step === 'preview') setStep('input');
     else back('/settings');
@@ -131,11 +132,14 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
       includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
-  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('AI返信サポート') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
+  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t('チャットAIに渡す') : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
 
   return (
-    <div className="screen import">
-      <Header title={title} left={<button className="link" onClick={onBack}>‹ {!directReply && (step === 'source' || step === 'done') ? t('設定') : t('戻る')}</button>} />
+    <div className={embedded ? 'ai-tool import' : 'screen import'}>
+      {embedded ? <div className="ai-tool-heading">
+        <h2 className="ai-tool-title">{t('チャットAIに渡す')}</h2>
+        {step === 'preview' && <button className="link small-link" type="button" onClick={onBack}>{t('入力に戻る')}</button>}
+      </div> : <Header title={title} left={<button className="link" onClick={onBack}>‹ {!directReply && (step === 'source' || step === 'done') ? t('設定') : t('戻る')}</button>} />}
       {step === 'source' && <SourceStep onPick={pick} />}
       {step === 'input' && isAi(source) && (
         <AiInputStep
@@ -296,12 +300,13 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply }: 
 }
 
 function SourceStep({ onPick }: { onPick: (s: Source) => void }) {
+  const { consultTab } = useFeatures();
   return (
     <div className="form">
       <p className="muted small pad">{t('今まで使っていたアプリの内容を、話題としてまとめて取り込めます。取り込む前に内容を確認・修正できます。')}</p>
-      <button className="btn block" type="button" onClick={() => onPick('reply')}>{t('AI返信サポート')}</button>
+      <button className="btn block" type="button" onClick={() => consultTab ? go('/ai/chat') : onPick('reply')}>{t('チャットAIに渡す')}</button>
       <div className="form">
-        <button className="btn block" type="button" onClick={() => go('/import/voice')}>{t('録音の文字起こし')}</button>
+        <button className="btn block" type="button" onClick={() => go(consultTab ? '/ai/voice' : '/import/voice')}>{t('録音の文字起こし')}</button>
         <button className="btn block" type="button" onClick={() => go('/import/people')}>{t('LINEなどから相手を取り込む')}</button>
       </div>
       <ul className="rows">

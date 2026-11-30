@@ -14,7 +14,7 @@ const ROUNDS = 3;
 
 export default function PracticeScreen({ initialTopicId, fromEditor }: { initialTopicId?: string; fromEditor: boolean }) {
   const aiProvider = useAiProvider();
-  const fallback = fromEditor && initialTopicId ? '/edit/' + encodeURIComponent(initialTopicId) : '/consult';
+  const fallback = fromEditor && initialTopicId ? '/edit/' + encodeURIComponent(initialTopicId) : '/ai/practice';
   return <div className="screen">
     <Header title={t('会話練習')} left={<button className="link" type="button" onClick={() => back(fallback)}>{t('‹ 戻る')}</button>} />
     <PracticePanel initialTopicId={initialTopicId} aiProvider={aiProvider} />

@@ -18,7 +18,7 @@ const failures: Record<VoiceFailure, string> = {
   save: '話題に保存できませんでした。内容を確認して保存してください。',
 };
 
-export default function VoiceImportScreen() {
+export default function VoiceImportScreen({ embedded = false }: { embedded?: boolean }) {
   const store = useStore();
   const { people } = useData();
   const { jobs, error: loadError } = useVoiceJobs();
@@ -61,8 +61,9 @@ export default function VoiceImportScreen() {
   };
 
   return (
-    <div className="screen">
-      <Header title={t('録音の文字起こし')} left={<button className="link" onClick={() => back('/import')}>{t('‹ 戻る')}</button>} />
+    <div className={embedded ? 'ai-tool' : 'screen'}>
+      {embedded ? <h2 className="ai-tool-title">{t('録音の文字起こし')}</h2>
+        : <Header title={t('録音の文字起こし')} left={<button className="link" onClick={() => back('/import')}>{t('‹ 戻る')}</button>} />}
       <div className="form">
         <section className="panel form">
           <h2>{t('録音を追加')}</h2>
