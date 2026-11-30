@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { VoiceJob } from './voiceTypes';
 import type { Repository } from './repository';
 import type { AppData, Entry, EntryImage, Folder, Group, Person, ScheduleEvent, Todo, Topic } from './types';
 
@@ -12,10 +13,11 @@ interface Schema extends DBSchema {
   todos: { key: string; value: Todo };
   /** 添付画像。loadAll では読まない(一覧の読み込みを重くしないため) */
   images: { key: string; value: EntryImage };
+  voiceJobs: { key: string; value: VoiceJob };
 }
 
 const STORES = ['people', 'topics', 'entries', 'folders', 'groups', 'events', 'todos'] as const;
-const ALL_STORES = [...STORES, 'images'] as const;
+const ALL_STORES = [...STORES, 'images', 'voiceJobs'] as const;
 
 /**
  * 開く処理が返ってこないときに、並行して開き直すまでの待ち時間(ミリ秒)。
@@ -49,7 +51,7 @@ export class IdbRepository implements Repository {
   constructor(private name = 'kaiwa-shisan') {}
 
   private openOnce(onLost: () => void): Promise<IDBPDatabase<Schema>> {
-    return openDB<Schema>(this.name, 6, {
+    return openDB<Schema>(this.name, 7, {
       upgrade(db) {
         for (const s of ALL_STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
       },
@@ -151,6 +153,38 @@ export class IdbRepository implements Repository {
   getImage(id: string) { return this.run((db) => db.get('images', id)); }
   async deleteImage(id: string) { await this.run((db) => db.delete('images', id)); }
   imageIds() { return this.run((db) => db.getAllKeys('images')); }
+
+  listVoiceJobs() { return this.run((db) => db.getAll('voiceJobs')); }
+
+  addVoiceJobs(jobs: VoiceJob[]) {
+    return this.write(async (db) => {
+      const tx = db.transaction('voiceJobs', 'readwrite');
+      await Promise.all([...jobs.map((job) => tx.store.put(job)), tx.done]);
+    });
+  }
+
+  updateVoiceJob(job: VoiceJob) {
+    return this.write(async (db) => {
+      const tx = db.transaction('voiceJobs', 'readwrite');
+      const exists = !!await tx.store.getKey(job.id);
+      if (exists) await tx.store.put(job);
+      await tx.done;
+      return exists;
+    });
+  }
+
+  async deleteVoiceJob(id: string) { await this.write((db) => db.delete('voiceJobs', id)); }
+
+  commitVoiceJob(id: string, entry: Entry) {
+    return this.run(async (db) => {
+      const tx = db.transaction(['voiceJobs', 'entries'], 'readwrite');
+      const queue = tx.objectStore('voiceJobs');
+      const job = await queue.get(id);
+      if (!job?.transcript) return false;
+      await Promise.all([tx.objectStore('entries').put(entry), queue.delete(id), tx.done]);
+      return true;
+    });
+  }
 
   clearAll() {
     return this.run(async (db) => {

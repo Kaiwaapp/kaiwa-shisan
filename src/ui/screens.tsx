@@ -508,6 +508,9 @@ export function NameFolderScreen({ kind, folderId, rel }: { kind: NameKind; fold
           )}
         </>
       )}
+      {kind === 'person' && !folderId && feat.import && !selecting && (
+        <button className="link small-link name-import-link" type="button" onClick={() => go('/import/people')}>{t('LINEなどから相手を取り込む')}</button>
+      )}
     </div>
   );
 }

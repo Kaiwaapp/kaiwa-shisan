@@ -1,10 +1,17 @@
 import type { AppData, Entry, EntryImage, Folder, Group, Person, ScheduleEvent, Todo, Topic, ID } from './types';
 
+import type { VoiceJob } from './voiceTypes';
+
 /**
  * 保存先の抽象。Webは IndexedDB、将来のネイティブ版は SQLite 実装に差し替える。
  * 同期(課金機能)もこのインターフェースの裏側に足す想定。
  */
 export interface Repository {
+  listVoiceJobs(): Promise<VoiceJob[]>;
+  addVoiceJobs(jobs: VoiceJob[]): Promise<void>;
+  updateVoiceJob(job: VoiceJob): Promise<boolean>;
+  deleteVoiceJob(id: ID): Promise<void>;
+  commitVoiceJob(id: ID, entry: Entry): Promise<boolean>;
   loadAll(): Promise<AppData>;
   putPerson(p: Person): Promise<void>;
   deletePerson(id: ID): Promise<void>;

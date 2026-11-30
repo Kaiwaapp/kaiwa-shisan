@@ -23,9 +23,12 @@ import { AdBanner } from './ads';
 import { Icon, type IconName } from './icons';
 import { EventEditor, ScheduleScreen, TodoEditor, useScheduleBadge } from './schedule';
 import type { Consultation } from './ConsultScreen';
+import { useVoiceScheduler } from './voiceJobs';
 
 // 取り込み画面は開いたときだけ読み込む(普段の起動を重くしない)
 const ImportScreen = lazy(() => import('./ImportScreen'));
+const VoiceImportScreen = lazy(() => import('./VoiceImportScreen'));
+const PeopleImportScreen = lazy(() => import('./PeopleImportScreen'));
 const ConsultScreen = lazy(() => import('./ConsultScreen'));
 const PracticeScreen = lazy(() => import('./PracticeScreen'));
 // 操作ガイドと活用例は開いたときだけ読み込む
@@ -101,6 +104,7 @@ function useFitRef() {
 
 function Shell() {
   const loaded = useLoaded();
+  useVoiceScheduler(loaded);
   const { path, query } = useRoute();
   const selecting = useInteract().sel.active;
   const feat = useFeatures();
@@ -214,7 +218,8 @@ function Shell() {
   else if (head === 'import') {
     const linkedReply = sub === 'reply' ? query.get('data') : null;
     screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}>
-      <ImportScreen key={linkedReply ?? sub} directReply={sub === 'reply'} linkedReply={linkedReply} onOpenReply={openReply} />
+      {sub === 'voice' ? <VoiceImportScreen /> : sub === 'people' ? <PeopleImportScreen />
+        : <ImportScreen key={linkedReply ?? sub} directReply={sub === 'reply'} linkedReply={linkedReply} onOpenReply={openReply} />}
     </Suspense>;
   }
   else if (head === 'organize') screen = <OrganizeScreen key={sub} scope={sub === 'person' || sub === 'topic' ? sub : 'entry'} />;
