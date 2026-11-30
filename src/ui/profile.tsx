@@ -5,7 +5,6 @@ import { cleanProfile, hasProfile, type Entry, type Person, type PersonProfile, 
 import { profileReady } from '../core/ai';
 import { useAiSettings } from './AiTools';
 import { useStore, go, back } from './hooks';
-import { FoldHeader, useFold } from './folders';
 import { fieldLabel, fieldPlaceholder, profileFieldsApi, useProfileFields, visibleFields } from './profileFields';
 import { Header } from './components';
 import { t } from '../i18n';
@@ -17,13 +16,11 @@ export function PersonProfileSection({ person, entries }: { person: Person; entr
   const store = useStore();
   const all = useProfileFields();
   const fields = visibleFields(all);
-  const [open, setOpen] = useFold('person-profile');
   const [editing, setEditing] = useState(false);
   const [ai] = useAiSettings();
   const p = person.profile;
   const filled = fields.filter((f) => p?.fields?.[f.id]?.trim());
   const extra = p?.extra ?? [];
-  const count = filled.length + extra.length;
 
   if (editing) {
     return (
@@ -47,21 +44,16 @@ export function PersonProfileSection({ person, entries }: { person: Person; entr
   }
 
   return (
-    <>
-      <FoldHeader label={t('プロフィール')} count={count} open={open} onToggle={() => setOpen(!open)} />
-      {open && (
-        <button className="profile-view" onClick={() => setEditing(true)} aria-label={t('プロフィールを編集')}>
-          <dl>
-            {filled.map((f) => (
-              <div key={f.id} className="profile-row"><dt>{fieldLabel(f)}</dt><dd>{p!.fields![f.id]}</dd></div>
-            ))}
-            {extra.map((x, i) => (
-              <div key={'x' + i} className="profile-row"><dt>{x.label}</dt><dd>{x.value}</dd></div>
-            ))}
-          </dl>
-        </button>
-      )}
-    </>
+    <button className="profile-view" onClick={() => setEditing(true)} aria-label={t('プロフィールを編集')}>
+      <dl>
+        {filled.map((f) => (
+          <div key={f.id} className="profile-row"><dt>{fieldLabel(f)}</dt><dd>{p!.fields![f.id]}</dd></div>
+        ))}
+        {extra.map((x, i) => (
+          <div key={'x' + i} className="profile-row"><dt>{x.label}</dt><dd>{x.value}</dd></div>
+        ))}
+      </dl>
+    </button>
   );
 }
 

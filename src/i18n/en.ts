@@ -4,6 +4,21 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  'この人に話した内容': 'Topics you discussed with this person',
+  "人の詳細の表示": "Person details views",
+  "グループの表示": "Group views",
+  "予定の表示": "Schedule views",
+  "予定の表示形式": "Schedule layout",
+  "返信のモード": "Reply mode",
+  "自然": "Natural",
+  "深掘り": "Go deeper",
+  "新しい話": "New topic",
+  "自分の話": "My story",
+  "候補数": "Number of suggestions",
+  "プロフィール・話題・予定を切り替える": "Switch between profile, topics, and schedule.",
+  "「プロフィール」で名前やこの人のメモを編集し、「話題」で話した内容を探せる": "Edit a person's details or notes in Profile and find conversations in Topics.",
+  "「予定」でこの人のカレンダーやToDoを確認できる": "See this person's calendar and tasks in Schedule.",
+  "返信のモードと候補数を選んでから、返信案を作れる": "Choose a reply mode and the number of suggestions before generating replies.",
   'チャットAIへの依頼文・取り込み': 'Use an external chat AI',
   'AIの処理方法': 'AI processing',
   '端末内AI': 'On-device AI',

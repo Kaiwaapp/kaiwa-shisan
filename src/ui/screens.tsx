@@ -24,6 +24,7 @@ import { GroupBar, GroupToggles, groupHref, groupsOf } from './groups';
 import { RelationBadge, RelationBar, RelationPicker } from './RelationParts';
 import { relationName, useRelations } from './relations';
 import { PersonSchedule, PersonTodos } from './schedule';
+import { SegmentedControl } from './SegmentedControl';
 
 function ReplyImportShortcut() {
   const { replyShortcut } = useFeatures();
@@ -574,7 +575,8 @@ export function PersonScreen({ id }: { id: ID }) {
   const dq = useDeferredValue(q);
   const [sort, setSort] = usePref<EntrySort>('detailSort', 'newest');
   const [topicFilter, setTopicFilter] = useState<ID | null>(null);
-  const [entriesOpen, setEntriesOpen] = useFold('person-entries');
+  const [preferredTab, setTab] = usePref<'profile' | 'entries' | 'schedule'>('person-detail-tab', 'profile');
+  const tab = !feat.schedule && preferredTab === 'schedule' ? 'profile' : preferredTab;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [reading, setReading] = useState('');
@@ -609,8 +611,15 @@ export function PersonScreen({ id }: { id: ID }) {
       <Header
         title={person.name}
         left={<button className="link" onClick={() => confirmLeave(() => back('/people'))}>{t('‹ 人')}</button>}
-        right={<span className="header-actions"><FavToggle kind="person" id={id} on={!!person.favorite} className="in-header" /><button className="link" aria-expanded={editing} onClick={() => { if (editing) { pguard.guard(() => setEditing(false)); return; } setName(person.name); setReading(person.reading ?? ''); setPfolder(person.folderId ?? null); setPgroups(person.groupIds ?? []); setPrel(person.relation); setEditing(true); }}>{editing ? t('閉じる') : t('編集')}</button></span>}
+        right={<span className="header-actions"><FavToggle kind="person" id={id} on={!!person.favorite} className="in-header" /><button className="link" aria-expanded={editing} onClick={() => { if (editing) { pguard.guard(() => setEditing(false)); return; } setName(person.name); setReading(person.reading ?? ''); setPfolder(person.folderId ?? null); setPgroups(person.groupIds ?? []); setPrel(person.relation); setTab('profile'); setEditing(true); }}>{editing ? t('閉じる') : t('編集')}</button></span>}
       />
+      <SegmentedControl wide label={t('人の詳細の表示')} value={tab}
+        items={[{ value: 'profile', label: t(feat.profile ? 'プロフィール' : 'メモ') }, { value: 'entries', label: t('話題') },
+          ...(feat.schedule ? [{ value: 'schedule' as const, label: t('予定') }] : [])]}
+        onChange={(next) => {
+          if (next === tab) return;
+          confirmLeave(() => { setEditing(false); setTab(next); });
+        }} />
       {pguard.sheet}
       {editing && (
         <section className="form detail-edit">
@@ -650,17 +659,20 @@ export function PersonScreen({ id }: { id: ID }) {
           </button>
         </section>
       )}
-      {((feat.groups && (person.groupIds?.length ?? 0) > 0) || (feat.relations && person.relation)) && (
-        <div className="chips person-groups">
-          {feat.relations && <RelationBadge id={person.relation} />}
-          {feat.groups && groupsOf(data.groups, person).map((g) => (
-            <button key={g.id} className="chip group small" onClick={() => go(groupHref(g.id))}>{g.name}</button>
-          ))}
-        </div>
-      )}
-      {feat.profile && <PersonProfileSection person={person} entries={mine} />}
-      <FoldHeader label={t('{name}に話したこと', { name: person.name })} count={mine.length} open={entriesOpen} onToggle={() => setEntriesOpen(!entriesOpen)} />
-      {entriesOpen && <>
+      {tab === 'profile' && <>
+        {((feat.groups && (person.groupIds?.length ?? 0) > 0) || (feat.relations && person.relation)) && (
+          <div className="chips person-groups">
+            {feat.relations && <RelationBadge id={person.relation} />}
+            {feat.groups && groupsOf(data.groups, person).map((g) => (
+              <button key={g.id} className="chip group small" onClick={() => go(groupHref(g.id))}>{g.name}</button>
+            ))}
+          </div>
+        )}
+        {feat.profile && <PersonProfileSection person={person} entries={mine} />}
+        {feat.profile && <div className="section-title">{t('メモ')}</div>}
+        <PersonMemo id={id} memo={person.memo} />
+      </>}
+      {tab === 'entries' && <>
         {mine.length > 3 && <SearchBox value={q} onChange={setQ} placeholder={t('{name}に話したことを検索', { name: person.name })} />}
         {mine.length > 1 && (
           <div className="toolbar">
@@ -683,11 +695,8 @@ export function PersonScreen({ id }: { id: ID }) {
         )}
         <EntryList entries={shown} data={data} hidePersonId={id} empty={mine.length ? t('該当なし') : t('まだ話題がありません')} />
       </>}
-      {feat.schedule && <PersonSchedule person={person} />}
-      {feat.schedule && feat.todo && <PersonTodos person={person} />}
-      <div className="section-title">{t('メモ')}</div>
-      <PersonMemo id={id} memo={person.memo} />
-      <AddEntryFab to={`/new?person=${id}`} label={t('＋ {name}に話したことを記録', { name: person.name })} />
+      {tab === 'schedule' && <><PersonSchedule person={person} />{feat.todo && <PersonTodos person={person} />}</>}
+      {tab !== 'schedule' && <AddEntryFab to={`/new?person=${id}`} label={t('＋ {name}に話したことを記録', { name: person.name })} />}
     </div>
   );
 }

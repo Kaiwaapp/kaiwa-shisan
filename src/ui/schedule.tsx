@@ -1,3 +1,4 @@
+import { SegmentedControl } from './SegmentedControl';
 // 予定: 自分の全部の予定(予定タブ)と、人ごとの予定(人の画面)。カレンダー表示とリスト表示を切り替えられる。
 // iPhoneのカレンダーへは .ics ファイルで書き出す(Webアプリからは直接書き込めないため)。
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -128,10 +129,9 @@ export function ScheduleScreen({ todo }: { todo?: boolean }) {
         right={!todo && <CalendarExport events={upcoming} data={data} label={t('カレンダーへ')} className="link" />}
       />
       {feat.todo && (
-        <div className="seg seg-wide" role="tablist">
-          <button role="tab" aria-selected={!todo} className={!todo ? 'on' : ''} onClick={() => location.replace('#/schedule/events')}>{t('予定')}</button>
-          <button role="tab" aria-selected={!!todo} className={todo ? 'on' : ''} onClick={() => location.replace('#/schedule/todo')}>{t('ToDo')}{openCount > 0 && <span className="n"> {openCount}</span>}</button>
-        </div>
+        <SegmentedControl wide label={t('予定の表示')} value={todo ? 'todo' : 'events'}
+          items={[{ value: 'events', label: t('予定') }, { value: 'todo', label: <>{t('ToDo')}{openCount > 0 && <span className="n"> {openCount}</span>}</> }]}
+          onChange={(value) => location.replace('#/schedule/' + value)} />
       )}
       {todo ? <TodoView newHref="/todo/new" /> : <>
         <ScheduleView events={events} todos={feat.todo ? data.todos : undefined} newHref="/event/new" />
@@ -145,18 +145,9 @@ export function ScheduleScreen({ todo }: { todo?: boolean }) {
 export function PersonSchedule({ person }: { person: { id: ID; name: string; groupIds?: ID[] } }) {
   const data = useData();
   const feat = useFeatures();
-  const [open, setOpen] = useFold('person-schedule');
   const mine = useMemo(() => eventsOf(data.events ?? [], person), [data.events, person]);
   const myTodos = useMemo(() => (feat.todo ? todosOf(data.todos ?? [], person) : undefined), [feat.todo, data.todos, person]);
-  const upcoming = useMemo(() => splitByDate(mine, today()).upcoming, [mine]);
-  const next = upcoming[0];
-  return (
-    <>
-      <FoldHeader label={t('予定')} count={upcoming.length} open={open} onToggle={() => setOpen(!open)} />
-      {!open && next && <EventRow e={next} data={data} hidePersonId={person.id} withDate />}
-      {open && <ScheduleView events={mine} todos={myTodos} newHref={`/event/new?person=${person.id}`} hidePersonId={person.id} compact />}
-    </>
-  );
+  return <ScheduleView events={mine} todos={myTodos} newHref={`/event/new?person=${person.id}`} hidePersonId={person.id} compact />;
 }
 
 /** 1日の中に並べるもの: 予定、またはToDo(開始日・期限の日) */
@@ -182,10 +173,8 @@ function ScheduleView({ events, todos, newHref, hidePersonId, compact }: { event
   return (
     <div className="schedule">
       <div className="schedule-bar">
-        <div className="seg" role="tablist">
-          <button role="tab" aria-selected={view === 'calendar'} className={view === 'calendar' ? 'on' : ''} onClick={() => setView('calendar')}>{t('カレンダー')}</button>
-          <button role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>{t('リスト')}</button>
-        </div>
+        <SegmentedControl label={t('予定の表示形式')} value={view}
+          items={[{ value: 'calendar', label: t('カレンダー') }, { value: 'list', label: t('リスト') }]} onChange={setView} />
         {compact && <button className="link" onClick={() => add()}>{t('＋ 予定を追加')}</button>}
       </div>
       {view === 'calendar'
@@ -315,13 +304,13 @@ function ListView({ events, todos, hidePersonId }: { events: ScheduleEvent[]; to
   );
 }
 
-function EventRow({ e, data, hidePersonId, withDate }: { e: ScheduleEvent; data: AppData; hidePersonId?: ID; withDate?: boolean }) {
+function EventRow({ e, data, hidePersonId }: { e: ScheduleEvent; data: AppData; hidePersonId?: ID }) {
   const hints = sameNameHints(data.people, data.groups);
   const groups = (e.groupIds ?? []).map((id) => data.groups.find((g) => g.id === id)).filter(Boolean);
   const people = e.personIds.filter((id) => id !== hidePersonId).map((id) => data.people.find((p) => p.id === id)).filter(Boolean);
   return (
     <button className="card event-row" onClick={() => go(`/event/${e.id}`)}>
-      <span className="event-time">{withDate ? dayLabel(e.date) + ' ' : ''}{timeLabel(e)}</span>
+      <span className="event-time">{timeLabel(e)}</span>
       <span className="card-head">{e.title || t('（タイトルなし）')}</span>
       {(e.place || e.memo) && <span className="card-rest">{[e.place, e.memo].filter(Boolean).join(' ・ ')}</span>}
       {(groups.length > 0 || people.length > 0) && (

@@ -10,6 +10,7 @@ import { NameRows, useNameItems } from './screens';
 import { FoldHeader, useFold } from './folders';
 import { t } from '../i18n';
 import { groupDropProps } from './interact';
+import { SegmentedControl } from './SegmentedControl';
 
 // 人のグループ。フォルダ(1人1か所・入れ子)と違い、タグのように1人を複数のグループに入れられる。
 
@@ -88,6 +89,7 @@ export function GroupScreen({ id }: { id: ID }) {
   const inGroup = new Set(data.people.filter((p) => p.groupIds?.includes(id)).map((p) => p.id));
   const members = all.filter((p) => inGroup.has(p.id));
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = usePref<'people' | 'entries'>('group-detail-tab', 'people');
   const [name, setName] = useState('');
   const saveName = async () => { if (!name.trim()) return false; await store.renameGroup(id, name); setEditing(false); };
   const { guard, sheet } = useDiscardGuard(editing && !!group && name.trim() !== group.name, name.trim() ? saveName : undefined);
@@ -141,30 +143,33 @@ export function GroupScreen({ id }: { id: ID }) {
         </div>
       ) : (
         <>
-          <section className="field">
-            <label>{t('このグループの人')}</label>
-            <ComboPicker kind="person" options={options} selected={memberIds} newNames={[]} onChange={change} allowSameName />
-          </section>
-          {members.length > 0 ? (
-            <>
-              <div className="toolbar">
-                <span className="count">{t('{n}人', { n: members.length })}</span>
-                <SortSelect value={sort} options={NAME_SORTS} onChange={setSort} />
-              </div>
-              <NameRows kind="person" items={members} sort={sort} showFolder reorder />
-              <button className="btn block ghost" onClick={() => go(`/new?group=${id}`)}>
-                {t('＋ 「{name}」に話したことを記録', { name: group.name })}
-              </button>
-            </>
-          ) : (
-            <div className="empty">{t('まだ誰もいません。')}<br />{t('上の欄から人を選ぶか、名前を入力して追加できます。')}</div>
-          )}
-          {told.length > 0 && (
+          <SegmentedControl wide label={t('グループの表示')} value={tab} onChange={setTab}
+            items={[{ value: 'people', label: t('人') }, { value: 'entries', label: t('話題') }]} />
+          {tab === 'people' ? <>
+            <section className="field">
+              <label>{t('このグループの人')}</label>
+              <ComboPicker kind="person" options={options} selected={memberIds} newNames={[]} onChange={change} allowSameName />
+            </section>
+            {members.length > 0 ? (
+              <>
+                <div className="toolbar">
+                  <span className="count">{t('{n}人', { n: members.length })}</span>
+                  <SortSelect value={sort} options={NAME_SORTS} onChange={setSort} />
+                </div>
+                <NameRows kind="person" items={members} sort={sort} showFolder reorder />
+              </>
+            ) : (
+              <div className="empty">{t('まだ誰もいません。')}<br />{t('上の欄から人を選ぶか、名前を入力して追加できます。')}</div>
+            )}
+          </> : <>
+            <button className="btn block ghost" onClick={() => go(`/new?group=${id}`)}>
+              {t('＋ 「{name}」に話したことを記録', { name: group.name })}
+            </button>
             <section className="field">
               <label>{t('このグループに話した話題')}</label>
-              <EntryList entries={told} data={data} empty={null} />
+              <EntryList entries={told} data={data} empty={t('まだ話題がありません')} />
             </section>
-          )}
+          </>}
         </>
       )}
     </div>
