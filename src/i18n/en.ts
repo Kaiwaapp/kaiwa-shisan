@@ -4,6 +4,21 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  '話題一覧を閉じる': 'Close topic list',
+  "タグの詳細の表示": "Tag detail views",
+  "話題から取り込む": "Import from topics",
+  "本文の先頭{n}文字を例文に追加します。追加後に編集できます。": "Adds the first {n} characters of the topic text. You can edit the example afterwards.",
+  "例文は{n}件までです。追加するには、今ある例文を外してください。": "You can have up to {n} examples. Remove one to add another.",
+  "追加済み": "Added",
+  "例文に追加": "Add as example",
+  "該当する話題がありません。": "No matching topics.",
+  "タグの話題を確認し、日付からも振り返る": "Browse tagged topics and review them by date",
+  "話題の表示形式": "Topic views",
+  "一覧": "List",
+  "「カレンダー」を選ぶと、話した日ごとに話題を振り返れる": "Choose Calendar to review topics by the day you talked about them.",
+  "カレンダーで日付を選ぶと、その日の話題を表示": "Choose a date on the calendar to see that day's topics.",
+  "「設定」でタグ名や読み仮名を変更し、統合や削除ができる": "In Settings, rename the tag, change its reading, merge it, or delete it.",
+  "「自分の文体」の「話題から取り込む」で、保存済みの話題の本文を例文に追加できる": "Use Import from topics in Writing style to add the text of a saved topic as an example.",
   "自分の文体": "Writing style",
   "返信案に自分の文体を反映する": "Use my writing style for suggested replies",
   "普段の返事の例 {n}": "Example reply {n}",

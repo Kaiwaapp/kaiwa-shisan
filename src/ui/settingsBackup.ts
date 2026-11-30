@@ -16,6 +16,8 @@ const preferences: Record<string, readonly string[]> = {
   scheduleTab: ['events', 'todo'],
   scheduleView: ['calendar', 'list'],
   'person-detail-tab': ['profile', 'entries', 'schedule', 'settings'],
+  'topic-detail-tab': ['entries', 'calendar', 'settings'],
+  'entries-view': ['list', 'calendar'],
   'group-detail-tab': ['people', 'entries'],
   'consult:ai-provider': ['device', 'api', 'auto'],
   'consult:reply-mode': ['natural', 'deepen', 'explore', 'share'],
