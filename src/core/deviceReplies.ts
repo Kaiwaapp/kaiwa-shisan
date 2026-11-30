@@ -1,6 +1,7 @@
 import { currentLang, t } from '../i18n';
 import { keepKnownReplyTags, parseReplyDrafts, type ImportDraft } from './importers';
 import { normalize } from './search';
+import { deviceEngineChanged, downloadedEngine, generateWithDownload, type DeviceEngine } from './deviceModel';
 import type { ReplyStyle } from './replyStyle';
 
 type LanguageOptions = {
@@ -16,7 +17,10 @@ interface BrowserLanguageModel {
   }>;
 }
 
+let browserModelFailed = false;
+
 function browserModel() {
+  if (browserModelFailed) return undefined;
   return (globalThis as typeof globalThis & { LanguageModel?: BrowserLanguageModel }).LanguageModel;
 }
 
@@ -34,13 +38,22 @@ async function availableOptions(model: BrowserLanguageModel): Promise<LanguageOp
   }
 }
 
-export async function supportsDeviceReplies() {
+export async function deviceReplyEngine(): Promise<DeviceEngine | null> {
   const model = browserModel();
-  return model ? !!await availableOptions(model) : false;
+  return model && await availableOptions(model) ? 'browser' : downloadedEngine();
+}
+
+export async function supportsDeviceReplies() {
+  return !!await deviceReplyEngine();
 }
 
 export function deviceReplyError(error: unknown) {
   switch ((error as Error | undefined)?.name) {
+    case 'GpuFallback': return t('WebGPUを使えなかったため、次の生成はCPUに切り替わります。もう一度お試しください。');
+    case 'BrowserFallback': return t('ブラウザ内蔵AIを開始できませんでした。もう一度押すと、このアプリの端末内モデルを使います。');
+    case 'NetworkError': return t('端末内モデルをダウンロードできませんでした。通信や空き容量を確認してください。');
+    case 'TimeoutError': return t('端末内AIの処理が時間切れになりました。通信や端末の空き容量を確認して再試行してください。');
+    case 'InvalidStateError': return t('別の端末内AIの処理が終わってから、もう一度お試しください。');
     case 'NotAllowedError': return t('端末内モデルを準備できませんでした。ブラウザ設定を確認し、ボタンからもう一度お試しください。');
     case 'QuotaExceededError': return t('端末内AIに渡す文章が長すぎます。会話や参照する話題を短くしてください。');
     case 'NotSupportedError': return t('このブラウザでは端末内AIの生成を利用できません。');
@@ -51,14 +64,30 @@ export function deviceReplyError(error: unknown) {
 export async function promptOnDevice(text: string, signal: AbortSignal, constraint?: object, onProgress?: (value: number) => void): Promise<string> {
   const model = browserModel();
   const config = model && await availableOptions(model);
-  if (!model || !config) throw new DOMException('On-device model unavailable', 'NotSupportedError');
   signal.throwIfAborted();
-  const session = await model.create({ ...config, signal, ...(onProgress && {
-    monitor: (monitor: EventTarget) => monitor.addEventListener('downloadprogress', (event) => {
-      const value = (event as ProgressEvent).loaded;
-      if (Number.isFinite(value)) onProgress(Math.round(Math.max(0, Math.min(1, value)) * 100));
-    }),
-  }) });
+  if (!model || !config) {
+    const engine = await downloadedEngine();
+    if (!engine) throw new DOMException('On-device model unavailable', 'NotSupportedError');
+    const prompt = constraint ? localStructuredPrompt(text) : text + '\n一言だけで返します。';
+    const raw = await generateWithDownload({ text: prompt, engine, maxTokens: constraint ? 350 : 96 }, signal, onProgress);
+    return constraint ? completeLocalReplies(raw) : raw;
+  }
+  let session: Awaited<ReturnType<BrowserLanguageModel['create']>>;
+  try {
+    session = await model.create({ ...config, signal, ...(onProgress && {
+      monitor: (monitor: EventTarget) => monitor.addEventListener('downloadprogress', (event) => {
+        const value = (event as ProgressEvent).loaded;
+        if (Number.isFinite(value)) onProgress(Math.round(Math.max(0, Math.min(1, value)) * 100));
+      }),
+    }) });
+  } catch (error) {
+    if (!signal.aborted && ['NotSupportedError', 'OperationError'].includes((error as Error)?.name) && await downloadedEngine()) {
+      browserModelFailed = true;
+      dispatchEvent(new Event(deviceEngineChanged));
+      throw new DOMException('Use downloaded model on retry', 'BrowserFallback');
+    }
+    throw error;
+  }
   try {
     let reply: string;
     try {
@@ -72,6 +101,35 @@ export async function promptOnDevice(text: string, signal: AbortSignal, constrai
   } finally {
     session.destroy();
   }
+}
+
+function localStructuredPrompt(text: string) {
+  const newLine = text.indexOf('\n');
+  const count = /返信案を([135])件/.exec(text.slice(0, newLine))?.[1] ?? '3';
+  const memo = text.includes('memoには使う場面') ? '最後に「メモ:」で使う場面を一言添えてください。' : '';
+  return `会話にそのまま送れる短い返信を、言い方を変えて${count}件作ってください。同じ言語で答えてください。\n`
+    + text.slice(newLine + 1)
+    + '\n返答は番号付きのリストで、１行に１件です。解説や見出しは不要です。'
+    + memo + '当てはまるタグがあれば最後に「タグ:」で挙げてください。';
+}
+
+function completeLocalReplies(raw: string) {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (parsed && Array.isArray(parsed.replies)) return JSON.stringify(parsed);
+  } catch { /* Compact local models may answer with one reply per line. */ }
+  const lines = cleaned.split(/\n+/).map((line) => line.trim());
+  const memo = lines.find((line) => /^メモ[:：]/.test(line))?.replace(/^メモ[:：]\s*/, '') ?? '';
+  const tags = lines.find((line) => /^タグ[:：]/.test(line))?.replace(/^タグ[:：]\s*/, '')
+    .split(/[、,，]/).map((name) => name.trim().replace(/^#/, '')).filter(Boolean) ?? [];
+  const replies = lines
+    .filter((line) => !/^(?:メモ|タグ)[:：]/.test(line))
+    .map((line) => line
+      .replace(/^(?:(?:返信案?|候補)\s*)?[0-9０-９]+[.．、:：)）]\s*|^[-*・]\s*/, '')
+      .replace(/^[「“"]|[」”"]$/g, '').trim())
+    .filter((line) => line && !/^(?:返信案|候補|以下|Here (?:are|is)).*[:：]$/i.test(line));
+  return JSON.stringify({ replies: replies.map((text) => ({ title: '', text, memo, tags })) });
 }
 
 const responseConstraint = {

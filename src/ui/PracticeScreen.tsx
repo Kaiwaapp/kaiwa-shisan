@@ -5,7 +5,7 @@ import { searchEntries } from '../core/search';
 import { entryLabel } from '../core/types';
 import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
-import { AiProviderPicker, DeviceAiUnavailable, useAiProvider } from './AiProvider';
+import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { Header, PICK_PAGE, PickerSearch, PickRow } from './components';
 import { back, go, useData, useStore } from './hooks';
 import './practice.css';
@@ -26,7 +26,7 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
   const data = useData();
   const { entries } = data;
   const [ai] = useAiSettings();
-  const { provider, choose, deviceReady, recheck } = aiProvider;
+  const { provider, choose, deviceReady, engine, recheck } = aiProvider;
   const [topicId, selectTopic] = useState(initialTopicId ?? '');
   const [keyword, setKeyword] = useState('');
   const query = useDeferredValue(keyword);
@@ -118,9 +118,8 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
           </label>
           <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
           {ready ? <>
-            <p className="muted small">{provider === 'device'
-              ? t('会話練習を端末内で行います。初回はブラウザがAIモデルを準備します。')
-              : t('選んだ話題と練習中の発言をClaudeに送ります。APIの利用料がかかります。')}</p>
+            {provider === 'device' ? <DeviceAiInfo engine={engine} />
+              : <p className="muted small">{t('選んだ話題と練習中の発言をClaudeに送ります。APIの利用料がかかります。')}</p>}
             <button className="btn primary" type="button" disabled={busy || !topic} onClick={send}>{t('練習を始める')}</button>
           </> : provider === 'device' ? (deviceReady === false
             ? <DeviceAiUnavailable recheck={recheck} /> : <p className="muted small">{t('読み込み中…')}</p>) : <>
