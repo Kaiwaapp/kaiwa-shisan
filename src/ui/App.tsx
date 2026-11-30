@@ -5,6 +5,7 @@ import type { ImportDraft } from '../core/importers';
 import { newId } from '../core/types';
 import type { Store } from '../core/store';
 import { StoreContext, go, switchTab, useLoadFailed, useLoaded, useRoute, useStore } from './hooks';
+import { confirmLeave } from './discard';
 import { InteractProvider, useInteract } from './interact';
 import { TrashScreen, AllEntriesScreen, FolderScreen, NameAllScreen, NameFolderScreen, PersonScreen, TopicScreen } from './screens';
 import { EntryEditor } from './EntryEditor';
@@ -275,7 +276,7 @@ function Shell() {
             key={tb.key}
             className={`tab ${tab === tb.key ? 'on' : ''}`}
             aria-current={tab === tb.key ? 'page' : undefined}
-            onClick={() => switchTab(tb.key)}
+            onClick={() => { if (location.hash !== '#/' + tb.key) confirmLeave(() => switchTab(tb.key)); }}
           >
             <span className="tab-icon"><Icon name={tb.icon} />{tb.key === 'schedule' && badge > 0 && <span className="tab-badge" aria-label={t('今日・明日の予定とToDo {n}件', { n: badge })}>{badge > 99 ? '99+' : badge}</span>}</span>
             <span className="tab-label">{t(tb.label)}</span>

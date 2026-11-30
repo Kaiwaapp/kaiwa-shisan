@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply } from '../core/ai';
 import { deviceReplyError, makeConsultReplies, promptOnDevice, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
 import { loadReplyStyle } from '../core/replyStyle';
@@ -7,9 +7,11 @@ import { entryLabel, newId, today } from '../core/types';
 import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
 import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, useAiProvider } from './AiProvider';
+import { confirmLeave } from './discard';
+import { ReplyStyleScreen } from './ReplyStyleScreen';
 import { Header } from './components';
 import { useFeatures } from './features';
-import { go, pageScroller, useData, usePref } from './hooks';
+import { go, useData, usePref } from './hooks';
 import { copyText, toastError } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
 import { AI_TOOLS, type AiTool } from './aiTools';
@@ -47,25 +49,33 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [error, setError] = useState('');
   const aiProvider = useAiProvider();
   const { provider, choose, deviceReady, engine, recheck } = aiProvider;
-  const tool = requestedTool;
-  const selectedTool = AI_TOOLS.find(({ id }) => id === tool);
-  const [opened, setOpened] = useState<AiTool[]>(tool ? [tool] : []);
+  const panelId = useId();
+  const [tool, setTool] = useState(requestedTool);
+  const [opened, setOpened] = useState<AiTool[]>(requestedTool ? [requestedTool] : []);
+  const triggers = useRef<Partial<Record<AiTool, HTMLButtonElement>>>({});
   useEffect(() => {
-    if (tool) setOpened((current) => current.includes(tool) ? current : [...current, tool]);
-  }, [tool]);
+    setTool(requestedTool);
+    if (requestedTool) setOpened((current) => current.includes(requestedTool) ? current : [...current, requestedTool]);
+  }, [requestedTool]);
+
   const changeTool = (next?: AiTool) => {
-    location.replace('#/ai' + (next ? '/' + next : ''));
-    pageScroller().scrollTo(0, 0);
+    setTool(next);
+    if (next) {
+      setOpened((current) => current.includes(next) ? current : [...current, next]);
+      requestAnimationFrame(() => triggers.current[next]?.scrollIntoView({ block: 'nearest' }));
+    }
   };
   const [download, setDownload] = useState<number>();
   const [guidance, setGuidance] = useState('');
+  const [styleOpened, setStyleOpened] = useState(false);
   const [mode, setMode] = usePref<keyof typeof REPLY_MODES>('consult:reply-mode', 'natural');
   const [purpose, setPurpose] = usePref<keyof typeof REPLY_PURPOSES>('consult:reply-purpose', 'none');
   const [count, setCount] = usePref<'1' | '3' | '5'>('consult:reply-count', '3');
   const [situation, setSituation] = usePref<'on' | 'off'>('consult:include-situation', 'off');
   const [newTags, setNewTags] = usePref<'on' | 'off'>('consult:allow-new-tags', 'off');
   const request = useRef<AbortController | null>(null);
-  const conversationInput = useRef<HTMLTextAreaElement | null>(null);
+  const replyInput = useRef<HTMLTextAreaElement | null>(null);
+  const searchInput = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const { conversation, reply, topicId, suggestions = [], selected } = consultation;
   const topic = data.entries.find((entry) => entry.id === topicId);
@@ -101,10 +111,9 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     setConsultation({ conversation: value, topicId: null, reply: null });
   };
 
-  const pasteConversation = async () => {
+  const pasteConversation = async (input: HTMLTextAreaElement | null) => {
     try {
       const text = await navigator.clipboard.readText();
-      const input = conversationInput.current;
       if (!input || input.disabled) return;
       if (!text.trim()) {
         toastError(t('コピーした文章がありません。'));
@@ -120,126 +129,136 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const openEditor = () => {
     const text = reply?.trim();
     if (!text) return;
-    onOpenReply({ key: newId(), include: true, title: '', talkedOn: today(), people: [], topics: [],
-      ...selected, text, speaker: 'self' });
+    confirmLeave(() => onOpenReply({ key: newId(), include: true, title: '', talkedOn: today(), people: [], topics: [],
+      ...selected, text, speaker: 'self' }));
+  };
+
+  const conversationField = (isReply: boolean) => <>
+    <label className="field">
+      {t('相手のメッセージや相談したいこと')}
+      <textarea ref={isReply ? replyInput : searchInput} className="textarea consult-text" rows={4} value={conversation} maxLength={4000} disabled={busy}
+        placeholder={t('例：休みの日は、ひとりでどんなことをしますか？')}
+        onChange={(event) => changeConversation(event.target.value)}
+        onKeyDown={(event) => {
+          if (!isReply || !canGenerate || event.repeat || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          void generate(provider === 'device');
+        }} />
+    </label>
+    <div className="consult-actions">
+      <button className="link small-link" type="button" disabled={busy} onClick={() => void pasteConversation(isReply ? replyInput.current : searchInput.current)}>{t('コピーした文章を貼り付け')}</button>
+      {isReply && canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
+    </div>
+  </>;
+
+  const panels: Record<AiTool, ReactNode> = {
+    reply: <div className="form">
+      {conversationField(true)}
+      <section className="panel form consult-panel">
+        <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+        <ChoiceField label={t('返信の目的')} value={purpose} onChange={setPurpose} disabled={busy}
+          options={(Object.keys(PURPOSES) as (keyof typeof REPLY_PURPOSES)[]).map((value) => ({ value, label: t(PURPOSES[value]) }))} />
+        <ConsultChoices mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
+        {topic && <div className="consult-actions">
+          <p className="muted small">{t('参考にする話題：{name}', { name: entryLabel(topic) })}</p>
+          <button className="link small-link" type="button" disabled={busy}
+            onClick={() => setConsultation((draft) => ({ ...draft, topicId: null }))}>{t('外す')}</button>
+        </div>}
+        <label className="field">
+          {t('伝えたいこと・返事の雰囲気（任意）')}
+          <input type="text" maxLength={500} disabled={busy} value={guidance}
+            onChange={(event) => setGuidance(event.target.value)} />
+        </label>
+        <label className="toggle"><input type="checkbox" checked={situation === 'on'} disabled={busy}
+            onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
+        <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
+            onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
+        {styleOpened ? <ReplyStyleScreen onClose={() => setStyleOpened(false)} />
+          : <button className="link small-link" type="button" disabled={busy} aria-expanded={false}
+            onClick={() => setStyleOpened(true)}>{t('自分の文体')}</button>}
+        {provider === 'device' && (deviceReady ? <>
+          <DeviceAiInfo engine={engine} />
+          <div className="consult-actions"><button type="button" className="btn small primary"
+            disabled={busy || !conversation.trim()} onClick={() => generate(true)}>{t('端末内で返信案を作る')}</button></div>
+        </> : deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <p className="muted small">{t('読み込み中…')}</p>)}
+        {provider === 'api' && (ready ? (
+          <>
+            <p className="muted small">{t('入力した会話と選んだ話題をClaudeに送ります。APIの利用料がかかります。')}</p>
+            <div className="consult-actions">
+              <button className="btn small primary" type="button" onClick={() => generate(false)}
+                disabled={busy || !conversation.trim()}>{t('返信案を作る')}</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted small">{t('返信案を作るには、設定でAIをオンにしてClaudeのAPIキーを入れてください。')}</p>
+            <div className="consult-actions">
+              <button className="link small-link" type="button" onClick={() => confirmLeave(() => go('/settings/features/ai'))}>{t('AIの設定を開く')}</button>
+            </div>
+          </>
+        ))}
+        {busy && <span className="muted small" role="status">{provider === 'device' && download !== undefined && download < 100
+          ? t('端末内モデルを準備中（{n}%）', { n: download }) : t('返信案を作成中…')}</span>}
+        {error && <p className="ai-msg error" role="alert">{error}</p>}
+        {suggestions.length > 1 && <div className="consult-actions">
+          {suggestions.map((draft, i) => <button className={selected?.key === draft.key ? 'btn small primary' : 'btn small'} type="button" key={draft.key} disabled={busy}
+            aria-pressed={selected?.key === draft.key} onClick={() => {
+              setConsultation((saved) => ({ ...saved, selected: draft, reply: draft.text }));
+            }}>{t('返信案 {n}', { n: i + 1 })}</button>)}
+        </div>}
+        {reply !== null && (
+          <>
+            <label className="field">
+              {t('返信案')}
+              <textarea className="textarea consult-text" rows={4} value={reply} disabled={busy}
+                onChange={(event) => {
+                  const text = event.target.value;
+                  setConsultation((draft) => ({ ...draft, reply: text }));
+                }} />
+            </label>
+            <div className="consult-actions">
+              {copy && <button className="btn small" type="button" disabled={busy || !reply.trim()}
+                onClick={(event) => copyText(reply.trim(), event.currentTarget)}>{t('本文をコピー')}</button>}
+              <button className="btn small" type="button" disabled={busy || !reply.trim()} onClick={openEditor}>
+                {t('話題として保存')}
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>,
+    search: <div className="form">
+      {conversationField(false)}
+      <LocalTopicSearch data={data} conversation={conversation} topicId={topicId} pickingDisabled={busy}
+        onPick={(id) => {
+          setConsultation((draft) => ({ ...draft, topicId: id }));
+          if (id) changeTool('reply');
+        }} />
+    </div>,
+    practice: <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />,
+    voice: voiceTool,
+    chat: chatTool,
   };
 
   return (
     <div className="screen">
-      <Header title={t(selectedTool?.label ?? 'AI')} left={selectedTool &&
-        <button className="link" type="button" onClick={() => changeTool()}>{t('‹ AI')}</button>} />
-      {!selectedTool && <ul className="rows ai-menu" aria-label={t('AIの機能')}>
-        {AI_TOOLS.map(({ id, label, detail, icon }) => <li key={id}>
-          <button className="ai-menu-item" type="button" onClick={() => go('/ai/' + id)}>
-            <span className="ai-menu-icon"><Icon name={icon} /></span>
-            <span className="ai-menu-copy"><strong>{t(label)}</strong><small>{t(detail)}</small></span>
-            <span className="chev" aria-hidden="true">›</span>
-          </button>
-        </li>)}
-      </ul>}
-      <div hidden={tool !== 'reply' && tool !== 'search'}>
-        <div className="form">
-          <label className="field">
-            {t('相手のメッセージや相談したいこと')}
-            <textarea ref={conversationInput} className="textarea consult-text" rows={4} value={conversation} maxLength={4000} disabled={busy}
-              placeholder={t('例：休みの日は、ひとりでどんなことをしますか？')}
-              onChange={(event) => changeConversation(event.target.value)}
-              onKeyDown={(event) => {
-                if (tool !== 'reply' || !canGenerate || event.repeat || event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                void generate(provider === 'device');
-              }} />
-          </label>
-          <div className="consult-actions">
-            <button className="link small-link" type="button" disabled={busy} onClick={pasteConversation}>{t('コピーした文章を貼り付け')}</button>
-            {tool === 'reply' && canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
-          </div>
-          <div hidden={tool !== 'search'}>
-            <LocalTopicSearch data={data} conversation={conversation} topicId={topicId} pickingDisabled={busy}
-              onPick={(id) => {
-                setConsultation((draft) => ({ ...draft, topicId: id }));
-                if (id) changeTool('reply');
-              }} />
-          </div>
-          <div hidden={tool !== 'reply'}>
-            <section className="panel form consult-panel">
-              <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
-              <ChoiceField label={t('返信の目的')} value={purpose} onChange={setPurpose} disabled={busy}
-                options={(Object.keys(PURPOSES) as (keyof typeof REPLY_PURPOSES)[]).map((value) => ({ value, label: t(PURPOSES[value]) }))} />
-              <ConsultChoices mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
-              {topic && <div className="consult-actions">
-                <p className="muted small">{t('参考にする話題：{name}', { name: entryLabel(topic) })}</p>
-                <button className="link small-link" type="button" disabled={busy}
-                  onClick={() => setConsultation((draft) => ({ ...draft, topicId: null }))}>{t('外す')}</button>
-              </div>}
-              <label className="field">
-                {t('伝えたいこと・返事の雰囲気（任意）')}
-                <input type="text" maxLength={500} disabled={busy} value={guidance}
-                  onChange={(event) => setGuidance(event.target.value)} />
-              </label>
-              <label className="toggle"><input type="checkbox" checked={situation === 'on'} disabled={busy}
-                  onChange={(event) => setSituation(event.target.checked ? 'on' : 'off')} />{t('シチュエーションをメモに入れる')}</label>
-              <label className="toggle"><input type="checkbox" checked={newTags === 'on'} disabled={busy}
-                  onChange={(event) => setNewTags(event.target.checked ? 'on' : 'off')} />{t('新規タグの登録を許可する')}</label>
-              <button className="link small-link" type="button" disabled={busy} onClick={() => go('/settings/reply-style')}>{t('自分の文体')}</button>
-              {provider === 'device' && (deviceReady ? <>
-                <DeviceAiInfo engine={engine} />
-                <div className="consult-actions"><button type="button" className="btn small primary"
-                  disabled={busy || !conversation.trim()} onClick={() => generate(true)}>{t('端末内で返信案を作る')}</button></div>
-              </> : deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <p className="muted small">{t('読み込み中…')}</p>)}
-              {provider === 'api' && (ready ? (
-                <>
-                  <p className="muted small">{t('入力した会話と選んだ話題をClaudeに送ります。APIの利用料がかかります。')}</p>
-                  <div className="consult-actions">
-                    <button className="btn small primary" type="button" onClick={() => generate(false)}
-                      disabled={busy || !conversation.trim()}>{t('返信案を作る')}</button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="muted small">{t('返信案を作るには、設定でAIをオンにしてClaudeのAPIキーを入れてください。')}</p>
-                  <div className="consult-actions">
-                    <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>
-                  </div>
-                </>
-              ))}
-              {busy && <span className="muted small" role="status">{provider === 'device' && download !== undefined && download < 100
-                ? t('端末内モデルを準備中（{n}%）', { n: download }) : t('返信案を作成中…')}</span>}
-              {error && <p className="ai-msg error" role="alert">{error}</p>}
-              {suggestions.length > 1 && <div className="consult-actions">
-                {suggestions.map((draft, i) => <button className={selected?.key === draft.key ? 'btn small primary' : 'btn small'} type="button" key={draft.key} disabled={busy}
-                  aria-pressed={selected?.key === draft.key} onClick={() => {
-                    setConsultation((saved) => ({ ...saved, selected: draft, reply: draft.text }));
-                  }}>{t('返信案 {n}', { n: i + 1 })}</button>)}
-              </div>}
-              {reply !== null && (
-                <>
-                  <label className="field">
-                    {t('返信案')}
-                    <textarea className="textarea consult-text" rows={4} value={reply} disabled={busy}
-                      onChange={(event) => {
-                        const text = event.target.value;
-                        setConsultation((draft) => ({ ...draft, reply: text }));
-                      }} />
-                  </label>
-                  <div className="consult-actions">
-                    {copy && <button className="btn small" type="button" disabled={busy || !reply.trim()}
-                      onClick={(event) => copyText(reply.trim(), event.currentTarget)}>{t('本文をコピー')}</button>}
-                    <button className="btn small" type="button" disabled={busy || !reply.trim()} onClick={openEditor}>
-                      {t('話題として保存')}
-                    </button>
-                  </div>
-                </>
-              )}
-            </section>
-          </div>
-        </div>
-      </div>
-      {(tool === 'practice' || opened.includes('practice')) && <div hidden={tool !== 'practice'}>
-        <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />
-      </div>}
-      {(tool === 'voice' || opened.includes('voice')) && <div hidden={tool !== 'voice'}>{voiceTool}</div>}
-      {(tool === 'chat' || opened.includes('chat')) && <div hidden={tool !== 'chat'}>{chatTool}</div>}
+      <Header title={t('AI')} />
+      <ul className="rows ai-menu" aria-label={t('AIの機能')}>
+        {AI_TOOLS.map(({ id, label, detail, icon }) => (
+          <li key={id}>
+            <button ref={(element) => { if (element) triggers.current[id] = element; }}
+              className="ai-menu-item" type="button" aria-expanded={tool === id} aria-controls={panelId + '-' + id}
+              onClick={() => changeTool(tool === id ? undefined : id)}>
+              <span className="ai-menu-icon"><Icon name={icon} /></span>
+              <span className="ai-menu-copy"><strong>{t(label)}</strong><small>{t(detail)}</small></span>
+              <span className="ai-menu-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div id={panelId + '-' + id} className="ai-menu-panel" hidden={tool !== id}>
+              {opened.includes(id) && panels[id]}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

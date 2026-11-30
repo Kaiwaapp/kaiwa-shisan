@@ -17,3 +17,11 @@
 .ai-menu-copy { display: grid; gap: 2px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .ai-menu-copy small { color: var(--muted); font-size: 12px; }
 .ai-tool-heading { display: flex; justify-content: flex-start; margin-bottom: 8px; }
+
+.ai-menu-item[aria-expanded="true"] { background: var(--bg); }
+.ai-menu-item { scroll-margin-top: calc(var(--safe-t) + 66px); }
+.ai-menu-chevron { color: var(--muted); }
+.ai-menu-item[aria-expanded="true"] .ai-menu-chevron { transform: rotate(180deg); }
+.ai-menu-panel { border-top: 1px solid var(--line); padding: 12px; }
+
+.inline-style-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

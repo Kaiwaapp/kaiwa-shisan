@@ -7,7 +7,7 @@ import { useDiscardGuard } from './discard';
 import { back, useData } from './hooks';
 import { toast, toastError } from './interact';
 
-export function ReplyStyleScreen() {
+export function ReplyStyleScreen({ onClose }: { onClose?: () => void } = {}) {
   const [initial, setInitial] = useState(loadReplyStyle);
   const [style, setStyle] = useState(initial);
   const data = useData();
@@ -43,8 +43,13 @@ export function ReplyStyleScreen() {
   };
   const { guard, sheet } = useDiscardGuard(dirty, save);
 
-  return <div className="screen reply-style">
-    <Header title={t('自分の文体')} left={<button className="link" onClick={() => guard(() => back('/settings'))}>{t('‹ 戻る')}</button>} />
+  return <div className={onClose ? 'reply-style' : 'screen reply-style'}>
+    {onClose
+      ? <div className="inline-style-heading">
+        <strong>{t('自分の文体')}</strong>
+        <button className="link small-link" type="button" onClick={() => guard(onClose)}>{t('閉じる')}</button>
+      </div>
+      : <Header title={t('自分の文体')} left={<button className="link" onClick={() => guard(() => back('/settings'))}>{t('‹ 戻る')}</button>} />}
     <div className="form">
       <section className="panel form">
         <label className="toggle">
