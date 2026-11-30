@@ -289,6 +289,9 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
           }}
         />
       )}
+      {step === 'input' && source === 'reply' && (
+        <button className="link small-link" type="button" onClick={() => go('/settings/ai-preparation')}>{t('設定や登録内容を外部AIで整理する')}</button>
+      )}
       {step === 'preview' && (
         <PreviewStep
           source={source}
@@ -336,6 +339,7 @@ function SourceStep({ onPick }: { onPick: (s: Source) => void }) {
           <span className="chev">›</span>
         </li>
       </ul>
+      <button className="link small-link" type="button" onClick={() => go('/settings/ai-preparation')}>{t('設定や登録内容を外部AIで整理する')}</button>
       <p className="muted small pad">{t('バックアップ（会話のネタ帳の.json）の読み込みは、設定の「バックアップから読み込む」からできます。')}</p>
     </div>
   );

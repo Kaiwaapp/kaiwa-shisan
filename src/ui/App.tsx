@@ -28,6 +28,7 @@ import { AI_TOOLS } from './aiTools';
 import { useVoiceScheduler } from './voiceJobs';
 
 // 取り込み画面は開いたときだけ読み込む(普段の起動を重くしない)
+const AiPreparationScreen = lazy(() => import('./AiPreparationScreen'));
 const ImportScreen = lazy(() => import('./ImportScreen'));
 const VoiceImportScreen = lazy(() => import('./VoiceImportScreen'));
 const PeopleImportScreen = lazy(() => import('./PeopleImportScreen'));
@@ -217,6 +218,7 @@ function Shell() {
   else if (head === 'settings' && sub === 'features' && third) screen = <FeaturesScreen key={third} group={third === 'ai' ? undefined : third} />;
   else if (head === 'settings' && sub === 'display') screen = <DisplaySettingsScreen />;
   else if (head === 'settings' && sub === 'premium') screen = <PremiumSettingsScreen />;
+  else if (head === 'settings' && sub === 'ai-preparation') screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}><AiPreparationScreen /></Suspense>;
   else if (head === 'settings' && sub === 'preferences') screen = <PreferencesBackupScreen />;
   else if (head === 'settings' && sub === 'delete-data') screen = <DeleteDataScreen />;
   else if (head === 'settings' && sub === 'backup') screen = <BackupSettingsScreen />;
