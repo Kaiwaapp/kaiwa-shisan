@@ -575,20 +575,23 @@ export function PersonScreen({ id }: { id: ID }) {
   const dq = useDeferredValue(q);
   const [sort, setSort] = usePref<EntrySort>('detailSort', 'newest');
   const [topicFilter, setTopicFilter] = useState<ID | null>(null);
-  const [preferredTab, setTab] = usePref<'profile' | 'entries' | 'schedule'>('person-detail-tab', 'profile');
+  const [preferredTab, setTab] = usePref<'profile' | 'entries' | 'schedule' | 'settings'>('person-detail-tab', 'profile');
   const tab = !feat.schedule && preferredTab === 'schedule' ? 'profile' : preferredTab;
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState('');
-  const [reading, setReading] = useState('');
-  const [pfolder, setPfolder] = useState<ID | null>(null);
-  const [pgroups, setPgroups] = useState<ID[]>([]);
-  const [prel, setPrel] = useState<string | undefined>(undefined);
-  const pdirty = editing && !!person && (name !== person.name || reading !== (person.reading ?? '') || pfolder !== (person.folderId ?? null)
+  const [name, setName] = useState(person?.name ?? '');
+  const [reading, setReading] = useState(person?.reading ?? '');
+  const [pfolder, setPfolder] = useState<ID | null>(person?.folderId ?? null);
+  const [pgroups, setPgroups] = useState<ID[]>(person?.groupIds ?? []);
+  const [prel, setPrel] = useState(person?.relation);
+  const pdirty = tab === 'settings' && !!person && (name !== person.name || reading !== (person.reading ?? '') || pfolder !== (person.folderId ?? null)
     || pgroups.join() !== (person.groupIds ?? []).join() || (feat.relations && prel !== person.relation));
   const savePerson = async () => {
     if (!name.trim()) return false;
-    await store.updatePerson(id, { name: name.trim(), reading: reading.trim(), folderId: pfolder, groupIds: pgroups.filter((g) => data.groups.some((x) => x.id === g)), ...(feat.relations ? { relation: prel } : {}) });
-    setEditing(false);
+    const next = { name: name.trim(), reading: reading.trim(), folderId: pfolder,
+      groupIds: pgroups.filter((g) => data.groups.some((x) => x.id === g)), ...(feat.relations ? { relation: prel } : {}) };
+    await store.updatePerson(id, next);
+    setName(next.name);
+    setReading(next.reading);
+    setPgroups(next.groupIds);
   };
   const pguard = useDiscardGuard(!!pdirty, name.trim() ? savePerson : undefined);
 
@@ -611,17 +614,28 @@ export function PersonScreen({ id }: { id: ID }) {
       <Header
         title={person.name}
         left={<button className="link" onClick={() => confirmLeave(() => back('/people'))}>{t('‹ 人')}</button>}
-        right={<span className="header-actions"><FavToggle kind="person" id={id} on={!!person.favorite} className="in-header" /><button className="link" aria-expanded={editing} onClick={() => { if (editing) { pguard.guard(() => setEditing(false)); return; } setName(person.name); setReading(person.reading ?? ''); setPfolder(person.folderId ?? null); setPgroups(person.groupIds ?? []); setPrel(person.relation); setTab('profile'); setEditing(true); }}>{editing ? t('閉じる') : t('編集')}</button></span>}
+        right={<FavToggle kind="person" id={id} on={!!person.favorite} className="in-header" />}
       />
-      <SegmentedControl wide label={t('人の詳細の表示')} value={tab}
-        items={[{ value: 'profile', label: t(feat.profile ? 'プロフィール' : 'メモ') }, { value: 'entries', label: t('話題') },
-          ...(feat.schedule ? [{ value: 'schedule' as const, label: t('予定') }] : [])]}
-        onChange={(next) => {
-          if (next === tab) return;
-          confirmLeave(() => { setEditing(false); setTab(next); });
-        }} />
+      <div className="person-detail-tabs">
+        <SegmentedControl wide label={t('人の詳細の表示')} value={tab}
+          items={[{ value: 'profile', label: t(feat.profile ? 'プロフィール' : 'メモ') }, { value: 'entries', label: t('話題') },
+            ...(feat.schedule ? [{ value: 'schedule' as const, label: t('予定') }] : []), { value: 'settings', label: t('設定') }]}
+          onChange={(next) => {
+            if (next === tab) return;
+            confirmLeave(() => {
+              if (next === 'settings') {
+                setName(person.name);
+                setReading(person.reading ?? '');
+                setPfolder(person.folderId ?? null);
+                setPgroups(person.groupIds ?? []);
+                setPrel(person.relation);
+              }
+              setTab(next);
+            });
+          }} />
+      </div>
       {pguard.sheet}
-      {editing && (
+      {tab === 'settings' && (
         <section className="form detail-edit">
           <section className="field">
             <label>{t('名前')}</label>
@@ -646,7 +660,7 @@ export function PersonScreen({ id }: { id: ID }) {
             <label>{t('グループ（いくつでも）')}</label>
             <GroupToggles value={pgroups} onChange={setPgroups} />
           </section>}
-          <button className="btn primary block" disabled={!name.trim()} onClick={savePerson}>
+          <button className="btn primary block" disabled={!name.trim() || !pdirty} onClick={savePerson}>
             {t('保存')}
           </button>
           <MergeBox kind="person" id={id} name={person.name} />
@@ -696,7 +710,7 @@ export function PersonScreen({ id }: { id: ID }) {
         <EntryList entries={shown} data={data} hidePersonId={id} empty={mine.length ? t('該当なし') : t('まだ話題がありません')} />
       </>}
       {tab === 'schedule' && <><PersonSchedule person={person} />{feat.todo && <PersonTodos person={person} />}</>}
-      {tab !== 'schedule' && <AddEntryFab to={`/new?person=${id}`} label={t('＋ {name}に話したことを記録', { name: person.name })} />}
+      {(tab === 'profile' || tab === 'entries') && <AddEntryFab to={`/new?person=${id}`} label={t('＋ {name}に話したことを記録', { name: person.name })} />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { OrganizeScreen } from './OrganizeScreen';
+import { ReplyStyleScreen } from './ReplyStyleScreen';
 import type { ImportDraft } from '../core/importers';
 import { newId } from '../core/types';
 import type { Store } from '../core/store';
@@ -193,6 +194,7 @@ function Shell() {
     </Suspense>;
   }
   else if (head === 'settings' && sub === 'profile') screen = <ProfileFieldsScreen />;
+  else if (head === 'settings' && sub === 'reply-style') screen = <ReplyStyleScreen />;
   else if (head === 'settings' && sub === 'relations') screen = <RelationsScreen />;
   else if (head === 'settings' && (sub === 'guide' || sub === 'examples')) {
     screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}><GuideScreen key={sub} examples={sub === 'examples'} /></Suspense>;

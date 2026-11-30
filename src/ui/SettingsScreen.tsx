@@ -46,6 +46,7 @@ export function SettingsScreen() {
               sub={t('{n}/{total}個オン', { n: g.items.filter((k) => feat[k]).length, total: g.items.length })} />
           ))}
           <Row label="AI" sub={ai.enabled ? t('オン') : t('オフ')} to="/settings/features/ai" />
+          <Row label={t('自分の文体')} to="/settings/reply-style" />
         </ul>
 
         <ul className="rows">

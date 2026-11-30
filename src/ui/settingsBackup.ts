@@ -1,4 +1,5 @@
 import { DEFAULT_FEATURES } from './features';
+import { parseReplyStyle, REPLY_STYLE_KEY, type ReplyStyle } from '../core/replyStyle';
 
 const FORMAT = 'kaiwa-shisan-settings';
 const PREFIX = 'kaiwa-shisan:';
@@ -14,6 +15,14 @@ const preferences: Record<string, readonly string[]> = {
   topicSort: NAME_SORTS,
   scheduleTab: ['events', 'todo'],
   scheduleView: ['calendar', 'list'],
+  'person-detail-tab': ['profile', 'entries', 'schedule', 'settings'],
+  'group-detail-tab': ['people', 'entries'],
+  'consult:ai-provider': ['device', 'api', 'auto'],
+  'consult:reply-mode': ['natural', 'deepen', 'explore', 'share'],
+  'consult:reply-count': ['1', '3', '5'],
+  'consult:reply-purpose': ['none', 'continue', 'connect', 'invite', 'plan', 'feelings', 'decline', 'apologize', 'thank'],
+  'consult:include-situation': ['on', 'off'],
+  'consult:allow-new-tags': ['on', 'off'],
   'import:text:split': ['blank', 'marker', 'none', 'auto'],
   'import:reply:prompt-settings': ['open', 'closed'],
   'import:reply:history-method': ['prompt', 'file'],
@@ -38,6 +47,7 @@ type Settings = {
   ai?: Record<string, boolean>;
   relations?: Definition[];
   profileFields?: Definition[];
+  replyStyle?: ReplyStyle;
   preferences?: Record<string, string>;
 };
 
@@ -84,6 +94,7 @@ function sanitize(value: Record<string, unknown>): Settings {
     ai: options(value.ai, AI_OPTIONS),
     relations: definitions(value.relations),
     profileFields: definitions(value.profileFields),
+    replyStyle: parseReplyStyle(value.replyStyle),
     preferences: selected,
   };
 }
@@ -102,6 +113,7 @@ export function makeSettingsBackup(storage: Storage) {
     ai: readJson(storage, AI_KEY),
     relations: readJson(storage, PREFIX + 'relations'),
     profileFields: readJson(storage, PREFIX + 'profile-fields'),
+    replyStyle: readJson(storage, REPLY_STYLE_KEY),
     preferences: Object.fromEntries(Object.keys(preferences).map((key) => [key, storage.getItem(PREFIX + 'pref:' + key)])),
   });
   return JSON.stringify({ format: FORMAT, version: 1, settings }, null, 2);
@@ -113,7 +125,7 @@ export function readSettingsBackup(text: string): Settings {
     throw new Error('Invalid settings backup');
   }
   const settings = sanitize(file.settings);
-  for (const key of ['lang', 'theme', 'features', 'ai', 'relations', 'profileFields'] as const) {
+  for (const key of ['lang', 'theme', 'features', 'ai', 'relations', 'profileFields', 'replyStyle'] as const) {
     if (Object.hasOwn(file.settings, key) && settings[key] === undefined) throw new Error('Invalid settings backup');
   }
   if (Object.hasOwn(file.settings, 'preferences') && !object(file.settings.preferences)) throw new Error('Invalid settings backup');
@@ -138,6 +150,7 @@ export function applySettings(storage: Storage, settings: Settings, relationIds:
     [PREFIX + 'features', JSON.stringify(settings.features)],
     [PREFIX + 'relations', JSON.stringify(restoreDefinitions(storage, PREFIX + 'relations', settings.relations, relationIds))],
     [PREFIX + 'profile-fields', JSON.stringify(restoreDefinitions(storage, PREFIX + 'profile-fields', settings.profileFields, fieldIds))],
+    [REPLY_STYLE_KEY, JSON.stringify(settings.replyStyle)],
     [AI_KEY, JSON.stringify({ ...settings.ai, apiKey, spentYen })],
     ...Object.keys(preferences).map((key): [string, string | undefined] => [PREFIX + 'pref:' + key, settings.preferences?.[key]]),
   ]);

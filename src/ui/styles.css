@@ -186,6 +186,7 @@ html, body { overscroll-behavior-y: none; }
   width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--surface); font-size: 16px; line-height: 1.7; resize: vertical; outline: none; min-height: 140px;
 }
+.reply-style .textarea { display: block; min-height: 0; margin-top: 4px; }
 .picker .chips:not(:empty) { margin-bottom: 8px; }
 .picker-input { display: flex; gap: 8px; }
 
@@ -726,6 +727,8 @@ html.kb-open .ad-banner { display: none; }
 /* ---- ToDo ---- */
 .seg-wide { display: flex; margin: 0 0 12px; }
 .seg-wide button { flex: 1 1 0; min-width: 0; min-height: 44px; }
+.person-detail-tabs .seg-wide button { padding-inline: 4px; }
+.person-detail-tabs .seg-wide button:first-child { flex-grow: 1.45; }
 .seg .n { font-size: 12px; opacity: .7; }
 .todo { display: flex; flex-direction: column; }
 .todo-add { display: flex; gap: 8px; align-items: center; }
