@@ -199,6 +199,14 @@ export async function draftConsultReply(
   return text;
 }
 
+export async function completeClaudeText(apiKey: string, prompt: string, signal: AbortSignal, maxTokens: number) {
+  const message = await (await client(apiKey)).messages.create({
+    model: AI_MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }],
+  }, { signal });
+  record(message.usage);
+  return textOf(message);
+}
+
 export interface PracticeLine {
   role: 'user' | 'assistant';
   content: string;

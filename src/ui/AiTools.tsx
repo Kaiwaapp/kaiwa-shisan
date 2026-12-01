@@ -2,8 +2,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import {
   aiErrorMessage,
-  demoSuggest,
-  demoTranscribe,
   isDemo,
   loadAiSettings,
   ocrReady,
@@ -17,6 +15,9 @@ import {
   type Suggestion,
 } from '../core/ai';
 import { normalize } from '../core/search';
+import { AiProviderPicker, useAiProvider } from './AiProvider';
+import { suggestDeviceTags } from '../core/deviceTags';
+import { Icon } from './icons';
 import { go } from './hooks';
 import { useFeatures } from './features';
 import { t } from '../i18n';
@@ -48,6 +49,8 @@ export function useEntryAi(opts: {
   attachImage?: (img: Blob) => void;
 }) {
   const [s] = useAiSettings();
+  const { provider, choose, deviceReady } = useAiProvider();
+  const apiReady = s.enabled && !!s.apiKey.trim();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'' | 'ocr' | 'suggest'>('');
   const [err, setErr] = useState('');
@@ -55,26 +58,29 @@ export function useEntryAi(opts: {
   const [sug, setSug] = useState<Suggestion | null>(null);
 
   const ocr = async (img: Blob) => {
+    if (busy || !img.type.startsWith('image/') || (provider === 'api' && !apiReady)) return;
     setBusy('ocr'); setErr(''); setInfo('');
     try {
-      const r = isDemo(s) ? await demoTranscribe() : await transcribeImage(s.apiKey, img);
+      const r = provider === 'device'
+        ? { text: await (await import('../core/localOcr')).readImageOnDevice(img), yen: 0 }
+        : await transcribeImage(s.apiKey, img);
       if (!r.text) throw new Error(t('文字が見つかりませんでした'));
       opts.setText((prev) => (prev.trim() ? prev.replace(/\s*$/, '') + '\n\n' : '') + r.text);
       const attach = s.ocrAttach && opts.attachImage;
       if (attach) attach(img);
       setInfo(
-        (isDemo(s) ? t('お試し表示です(APIキー未設定のためサンプルの文章)') : t('文字起こししました({v})', { v: yenText(r.yen) }))
+        (provider === 'device' ? t('画像の文字を本文に追加しました') : t('文字起こししました({v})', { v: yenText(r.yen) }))
         + (attach ? t('。画像も添付しました') : ''),
       );
     } catch (e) {
-      setErr(aiErrorMessage(e));
+      setErr(provider === 'device' ? t('端末内で画像の文字を読み取れませんでした。画像や通信を確認してください。') : aiErrorMessage(e));
     } finally {
       setBusy('');
     }
   };
 
   const onPaste = (e: ClipboardEvent) => {
-    if (!ocrReady(s)) return;
+    if (!ocrReady(s) || busy || (provider === 'api' && !apiReady)) return;
     const item = [...e.clipboardData.items].find((i) => i.type.startsWith('image/'));
     const f = item?.getAsFile();
     if (!f) return;
@@ -87,9 +93,11 @@ export function useEntryAi(opts: {
     setBusy('suggest'); setErr(''); setInfo('');
     try {
       const known = { people: opts.knownPeople, topics: opts.knownTopics };
-      const r = isDemo(s) ? await demoSuggest(opts.text, known) : await suggestTags(s.apiKey, opts.text, known);
+      const r = provider === 'device'
+        ? { topics: await suggestDeviceTags(opts.text, known.topics.map((name) => ({ id: name, name })), AbortSignal.timeout(120000)), people: [], yen: 0 }
+        : await suggestTags(s.apiKey, opts.text, known);
       setSug({ topics: r.topics, people: r.people });
-      setInfo(isDemo(s) ? t('お試し表示です(APIキー未設定のため簡易的な提案)。タップで追加できます') : t('提案しました({v})。タップで追加できます', { v: yenText(r.yen) }));
+      setInfo(provider === 'device' ? t('候補をタップして追加できます') : t('提案しました({v})。タップで追加できます', { v: yenText(r.yen) }));
     } catch (e) {
       setErr(aiErrorMessage(e));
     } finally {
@@ -102,15 +110,19 @@ export function useEntryAi(opts: {
   const restPeople = sug ? sug.people.filter((n) => !has(opts.chosenPeople, n)) : [];
   const restTopics = sug ? sug.topics.filter((n) => !has(opts.chosenTopics, n)) : [];
 
-  const showOcr = ocrReady(s);
+  const showOcr = !s.enabled || ocrReady(s);
   const showSuggest = suggestReady(s);
 
   const toolbar = (showOcr || showSuggest) && (
-    <div className="ai-bar">
+    <div className="form">
+      <AiProviderPicker provider={provider} choose={choose} disabled={!!busy} />
+      {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章をClaudeに送ります。')}</p>}
+      {provider === 'api' && !apiReady && <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
+      <div className="ai-bar">
       {showOcr && (
         <>
-          <button className="btn small" disabled={!!busy} onClick={() => fileRef.current?.click()}>
-            {busy === 'ocr' ? t('文字起こし中…') : t('📷 スクショから文字起こし')}
+          <button className="btn small" disabled={!!busy || (provider === 'api' && !apiReady)} onClick={() => fileRef.current?.click()}>
+            <Icon name="image" /> {busy === 'ocr' ? t('文字起こし中…') : t('画像の文字を読み取る')}
           </button>
           <input
             ref={fileRef}
@@ -126,10 +138,11 @@ export function useEntryAi(opts: {
         </>
       )}
       {showSuggest && (
-        <button className="btn small" disabled={!!busy || !opts.text.trim()} onClick={suggest}>
+        <button className="btn small" disabled={!!busy || !opts.text.trim() || (provider === 'api' ? !apiReady : deviceReady === false)} onClick={suggest}>
           {busy === 'suggest' ? t('考え中…') : t('✨ タグと相手を提案')}
         </button>
       )}
+      </div>
     </div>
   );
 

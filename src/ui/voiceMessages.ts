@@ -3,6 +3,9 @@ import type { VoiceFailure } from '../core/voiceTypes';
 import { t } from '../i18n';
 
 export const voiceFailures: Record<VoiceFailure, string> = {
+  external: '外部の文字起こしに失敗しました。通信状況とOpenAI APIの利用状況を確認してください。',
+  'external-auth': 'OpenAI APIキーを確認してください。',
+  'external-size': '外部で文字起こしする音声は25MB以下にしてください。',
   audio: 'この録音を読み込めません。M4A・MP3・WAVなどの音声ファイルを選んでください。',
   duration: '10分を超える録音は、短く分けてから追加してください。',
   model: '文字起こしモデルを準備できませんでした。通信やブラウザの空き容量を確認してください。',

@@ -18,7 +18,7 @@ function uniqueNames(names: string[]) {
   return [...found];
 }
 
-export default function PeopleImportScreen() {
+export default function PeopleImportScreen({ embedded = false }: { embedded?: boolean }) {
   const store = useStore();
   const { people } = useData();
   const [source, setSource] = useState<'line' | 'names'>('names');
@@ -61,8 +61,8 @@ export default function PeopleImportScreen() {
     finally { setBusy(false); }
   };
 
-  return <div className="screen">
-    <Header title={t('相手の取り込み')} left={<button className="link" onClick={() => back('/import')}>{t('‹ 戻る')}</button>} />
+  return <div className={embedded ? "form" : "screen"}>
+    {!embedded && <Header title={t('相手の取り込み')} left={<button className="link" onClick={() => back('/import')}>{t('‹ 戻る')}</button>} />}
     <div className="form">
       <SegmentedControl wide label={t('取り込み元')} value={source} disabled={busy}
         items={[{ value: 'line', label: t('LINEのトーク履歴') }, { value: 'names', label: t('LINEの友だち・名前の一覧') }]}

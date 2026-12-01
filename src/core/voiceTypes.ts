@@ -1,4 +1,4 @@
-export type VoiceFailure = 'audio' | 'duration' | 'model' | 'recognition' | 'empty' | 'save' | 'quality';
+export type VoiceFailure = 'external' | 'external-auth' | 'external-size' | 'audio' | 'duration' | 'model' | 'recognition' | 'empty' | 'save' | 'quality';
 
 export type VoiceLanguage = 'ja' | 'en' | 'auto';
 

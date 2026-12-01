@@ -1,5 +1,6 @@
+import { voiceApiKey, voiceApiKeyValue } from '../core/voiceExternal';
 import { VoicePolishControls, VoicePolishSetting } from './VoicePolishControls';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { maxVoiceBytes, runVoiceQueue, saveVoiceSchedule, voiceProgress, voiceProgressEvent, voiceSchedule } from '../core/voiceQueue';
 import { isVoiceFile, voiceFileAccept } from '../core/voiceFile';
 import { repeatingTranscript } from '../core/voiceQuality';
@@ -14,10 +15,14 @@ import { toast } from './interact';
 import { voiceFailures, voiceStatus } from './voiceMessages';
 
 export default function VoiceImportScreen({ embedded = false }: { embedded?: boolean }) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const store = useStore();
   const { people } = useData();
   const { jobs, error: loadError } = useVoiceJobs();
   const [language, setLanguage] = usePref<VoiceLanguage>('voice:language', currentLang());
+  const [external, setExternal] = useState<'device' | 'api'>('device');
+  const [apiKey, setApiKey] = useState(voiceApiKeyValue);
+  const [keyStatus, setKeyStatus] = useState('');
   const [config, setConfig] = useState(voiceSchedule);
   const [progress, setProgress] = useState(voiceProgress);
   const [error, setError] = useState('');
@@ -49,7 +54,7 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
         if (!file.size || file.size > maxVoiceBytes) {
           issues.add(t('空のファイルや40MBを超える録音は追加できません。'));
         } else if (!await isVoiceFile(file)) {
-          issues.add(t('音声ファイルを選んでください。動画や文書は取り込めません。'));
+          issues.add(t('音声ファイルを選んでください。写真・動画・文書は取り込めません。'));
         } else {
           accepted.push(file);
         }
@@ -64,10 +69,11 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
   };
   const process = async (retryId?: string) => {
     if (starting || progress) return;
+    if (external === 'api' && (!apiKey.trim() || apiKey.trim() !== voiceApiKeyValue())) { setError(t('OpenAI APIキーを確認してください。')); return; }
     setStarting(true);
     setError('');
     try {
-      if (!await runVoiceQueue(store, false, retryId, language)) {
+      if (!await runVoiceQueue(store, false, retryId, language, external === 'api')) {
         setError(t('処理できる録音がありません。別のタブで処理中の場合は、終了してからお試しください。'));
       }
     } catch { setError(t('録音を処理できませんでした。もう一度お試しください。')); }
@@ -82,22 +88,32 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
       <div className="form">
         <section className="panel form">
           <h2>{t('録音を追加')}</h2>
-          <label className="field">
-            {t('音声ファイルを選ぶ')}
-            <input type="file" className="voice-file" accept={voiceFileAccept} multiple disabled={adding}
-              onChange={(event) => { void add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
-          </label>
+          <button className="btn small" type="button" disabled={adding} onClick={() => fileInput.current?.click()}>{t('音声ファイルを選ぶ')}</button>
+          <input ref={fileInput} type="file" className="voice-file" accept={voiceFileAccept} hidden multiple disabled={adding}
+            onChange={(event) => { void add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
           <p className="muted small">{t('ボイスメモは「共有」から「ファイルに保存」して、ここで選びます。1件10分・40MBまでです。')}</p>
           {error && <p className="ai-msg error" role="alert">{error}</p>}
           <p className="muted small">{t('初回は文字起こしモデルを約80MBダウンロードします。音声は端末内で処理します。')}</p>
         </section>
         <section className="panel form">
           <h2>{t('読み込んだ録音')}</h2>
+          <ChoiceField label={t('音声認識の処理方法')} value={external} onChange={setExternal} disabled={starting || !!progress}
+            options={[{ value: 'device', label: t('端末内AI') }, { value: 'api', label: t('外部API（OpenAI）') }]} />
+          {external === 'api' && <>
+            <p className="muted small">{t('今すぐ文字起こしを押すと音声をOpenAIに送信します。1件25MBまでで、APIの利用料がかかります。定期実行は端末内で処理します。')}</p>
+            <label className="field">{t('OpenAI APIキー')}<input type="password" autoComplete="off" value={apiKey}
+              onChange={(event) => { setApiKey(event.target.value); setKeyStatus(''); }} /></label>
+            <button type="button" className="btn small" onClick={() => {
+              try { localStorage.setItem(voiceApiKey, apiKey.trim()); setKeyStatus(t('APIキーを保存しました')); }
+              catch { setKeyStatus(t('設定を保存できませんでした。')); }
+            }}>{t('保存')}</button>
+            {keyStatus && <p className="muted small" role="status">{keyStatus}</p>}
+          </>}
           <ChoiceField label={t('録音の言語')} value={language} onChange={setLanguage} disabled={starting || !!progress}
             options={[{ value: 'ja', label: t('日本語') }, { value: 'en', label: t('英語') }, { value: 'auto', label: t('自動判定') }]} />
           <VoicePolishSetting disabled={starting || !!progress} />
-          <p className="muted small">{t('文章の整形には端末内AIを使います。自動で整えた場合も、内容を確認してから話題に保存します。')}</p>
-          <button className="btn small primary" type="button" disabled={adding || starting || !!progress || !ready} onClick={() => void process()}>
+          <p className="muted small">{t('自動で整えた場合も、内容を確認してから話題に保存します。')}</p>
+          <button className="btn small primary" type="button" disabled={adding || starting || !!progress || !ready || (external === 'api' && (!apiKey.trim() || apiKey.trim() !== voiceApiKeyValue()))} onClick={() => void process()}>
             {t('今すぐ文字起こし')}
           </button>
           {loadError && <p className="ai-msg error" role="alert">{t('録音の一覧を読み込めませんでした。もう一度開いてください。')}</p>}

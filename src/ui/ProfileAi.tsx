@@ -1,10 +1,13 @@
 // プロフィールのAI自動入力(試作)。プロフィールの編集を開いたときだけ読み込む。
 import { useRef, useState, type ClipboardEvent } from 'react';
 import { autoFocusRef } from './focus';
-import { aiErrorMessage, isDemo } from '../core/ai';
-import { demoFillProfile, fillProfile, type FieldSpec, type ProfileSource } from '../core/aiProfile';
+import { aiErrorMessage } from '../core/ai';
+import { demoParse, fillProfile, type FieldSpec, type ProfileSource } from '../core/aiProfile';
 import type { Person, PersonProfile } from '../core/types';
 import { useAiSettings, yenText } from './AiTools';
+import { AiProviderPicker, useAiProvider } from './AiProvider';
+import { Icon } from './icons';
+import { go } from './hooks';
 import { t } from '../i18n';
 
 interface Row { key: string; label: string; value: string; before: string; on: boolean }
@@ -18,6 +21,9 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
   onApply: (p: PersonProfile) => void;
 }) {
   const [s] = useAiSettings();
+  const { provider, choose } = useAiProvider();
+  const apiReady = s.enabled && !!s.apiKey.trim();
+  const disabled = provider === 'api' && !apiReady;
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'' | 'paste'>('');
   const [pasted, setPasted] = useState('');
@@ -27,9 +33,18 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
   const [rows, setRows] = useState<Row[] | null>(null);
 
   const run = async (src: ProfileSource) => {
+    if (busy || disabled || (src.kind === 'image' && !src.image.type.startsWith('image/'))) return;
     setBusy(true); setErr(''); setInfo(''); setRows(null);
     try {
-      const r = isDemo(s) ? await demoFillProfile(src, fields) : await fillProfile(s.apiKey, src, fields);
+      let r;
+      if (provider === 'api') {
+        r = await fillProfile(s.apiKey, src, fields);
+      } else {
+        const text = src.kind === 'image' ? await (await import('../core/localOcr')).readImageOnDevice(src.image)
+          : src.kind === 'text' ? src.text : [person.memo, ...src.texts].join('\n');
+        if (!text.trim()) throw new Error(t('文字が見つかりませんでした'));
+        r = { profile: demoParse(text, fields), yen: 0 };
+      }
       const out: Row[] = [];
       for (const f of fields) {
         const v = r.profile.fields?.[f.id];
@@ -41,11 +56,11 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
         if (x.value !== before) out.push({ key: 'x:' + x.label, label: x.label, value: x.value, before, on: !before });
       }
       setRows(out);
-      const demo = isDemo(s) ? t('お試し表示です(APIキー未設定のため簡易的な読み取り)。') : t('読み取りました({v})。', { v: yenText(r.yen) });
+      const demo = provider === 'device' ? t('端末内で読み取りました。') : t('読み取りました({v})。', { v: yenText(r.yen) });
       setInfo(out.length ? demo + t('入れる項目を選んでください') : demo + t('新しく入れられる項目は見つかりませんでした'));
       setMode('');
     } catch (e) {
-      setErr(aiErrorMessage(e));
+      setErr(provider === 'device' && src.kind === 'image' ? t('端末内で画像の文字を読み取れませんでした。画像や通信を確認してください。') : aiErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -81,17 +96,20 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
   return (
     <div className="ai-tools profile-ai">
       <div className="ai-sug-head"><span className="muted small">{t('✨ AIで自動入力')}</span></div>
+      <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+      {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章をClaudeに送ります。')}</p>}
+      {disabled && <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
       <div className="ai-bar">
-        <button className="btn small" disabled={busy} onClick={fromRecords}>{t('話題から')}</button>
+        <button className="btn small" disabled={busy || disabled} onClick={fromRecords}>{t('話題から')}</button>
         <button className="btn small" disabled={busy} onClick={() => setMode(mode === 'paste' ? '' : 'paste')}>{t('文章を貼り付け')}</button>
-        <button className="btn small" disabled={busy} onClick={() => fileRef.current?.click()}>{t('📷 スクショ')}</button>
+        <button className="btn small" disabled={busy || disabled} onClick={() => fileRef.current?.click()}><Icon name="image" /> {t('画像からプロフィールを作る')}</button>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) run({ kind: 'image', image: f }); e.target.value = ''; }} />
       </div>
       {mode === 'paste' && (
         <div className="profile-paste">
           <textarea className="textarea" rows={4} ref={autoFocusRef} value={pasted} onChange={(e) => setPasted(e.target.value)} onPaste={onPaste}
             placeholder={t('マッチングアプリやSNSのプロフィールをコピーして貼り付け（画像の貼り付けもできます）')} />
-          <button className="btn small primary" disabled={busy || !pasted.trim()} onClick={() => run({ kind: 'text', text: pasted })}>{t('読み取る')}</button>
+          <button className="btn small primary" disabled={busy || disabled || !pasted.trim()} onClick={() => run({ kind: 'text', text: pasted })}>{t('読み取る')}</button>
         </div>
       )}
       {busy && <p className="ai-msg">{t('読み取り中…')}</p>}

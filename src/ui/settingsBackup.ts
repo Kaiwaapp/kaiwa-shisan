@@ -25,6 +25,7 @@ export const settingsPreferenceOptions: Record<string, readonly string[]> = {
   'consult:reply-count': ['1', '3', '5'],
   'practice:reply-style': ['natural', 'curious', 'brief', 'reserved'],
   'voice:polish': ['manual', 'auto'],
+  'voice:polish-provider': ['device', 'api'],
   'voice:language': ['ja', 'en', 'auto'],
   'consult:search-count': ['1', '3', '5'],
   'consult:search-fit': TOPIC_SEARCH_FITS,
