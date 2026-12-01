@@ -60,10 +60,12 @@ export async function polishTranscript(text: string, signal: AbortSignal, onProg
   const useApi = (options?.provider ?? voicePolishProvider()) === 'api';
   signal.throwIfAborted();
   if (!useApi && typeof navigator !== 'undefined' && appleWebKit(navigator.userAgent)) {
-    return text.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim()).join('\n')
+    const cleaned = text.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim()).join('\n')
       .replace(/\n{3,}/g, '\n\n')
       .replace(/(ました|でした)(?=その後|そして|それから)/gu, '$1。')
       .trim();
+    return japaneseText(cleaned) && /(?:ました|でした|ません|です|ます)$/u.test(cleaned)
+      ? cleaned + '。' : cleaned;
   }
   const settings = useApi ? loadAiSettings() : undefined;
   if (settings && (!settings.enabled || !settings.apiKey.trim())) throw new Error('Claude API key required');
