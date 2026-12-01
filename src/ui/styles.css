@@ -894,3 +894,8 @@ html.kb-open .ad-banner { display: none; }
 .link-entry-picker-list { display: grid; gap: 4px; max-height: 42dvh; overflow: auto; }
 .link-entry-picker-list .choice-option { min-height: 44px; }
 .link-entry-picker-title { overflow-wrap: anywhere; min-width: 0; }
+
+.thread-start { padding: 12px 16px; }
+.thread-topic-results { max-height: 42dvh; overflow: auto; }
+.thread-topic-results .row-item { min-height: 44px; }
+.thread-footer.form { gap: 4px; }

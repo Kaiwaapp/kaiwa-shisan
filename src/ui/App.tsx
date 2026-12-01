@@ -137,6 +137,7 @@ function Shell() {
           initialTopic={query.get('topic') ?? undefined}
           initialFolder={query.get('folder') ?? undefined}
           initialPrevious={query.get('previous') ?? undefined}
+          returnToThread={query.get('thread') === '1'}
           initialGroup={query.get('group') ?? undefined}
         />
       </div>

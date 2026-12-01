@@ -38,11 +38,12 @@ function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
 }
 
 
-export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious }: {
+export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread }: {
   id?: ID;
   initialPerson?: ID;
   initialReply?: ImportDraft;
   initialPrevious?: ID;
+  returnToThread?: boolean;
   initialTopic?: ID;
   initialFolder?: ID;
   /** グループの画面から開いたとき、そのグループを最初から相手に入れる */
@@ -63,7 +64,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const [text, setText] = useState(existing?.text ?? initialReply?.text ?? '');
   const [memo, setMemo] = useState(existing?.memo ?? initialReply?.memo ?? '');
   const [memoOpen, setMemoOpen] = useState(!!(existing?.memo ?? initialReply?.memo));
-  const [recordDetailsOpen, setRecordDetailsOpen] = useState(!!(existing || initialPrevious));
+  const [recordDetailsOpen, setRecordDetailsOpen] = useState(!!existing);
   const [replyNames] = useState(() => {
     const people = initialReply?.people.map((name) => ({ name, id: data.people.find((p) => normalize(p.name) === normalize(name))?.id })) ?? [];
     const tags = initialReply?.topics.map((name) => ({ name, id: data.topics.find((t) => normalize(t.name) === normalize(name))?.id })) ?? [];
@@ -242,7 +243,8 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
       location.replace(`#/edit/${entry.id}?saved=${Date.now()}`);
       return;
     }
-    back();
+    if (returnToThread) location.replace('#/thread/' + encodeURIComponent(entry.id));
+    else back();
   };
   const remove = async () => {
     if (!id || !confirm(t('この話題を削除しますか？\n30日間は「最近削除した項目」から戻せます。'))) return;
@@ -314,7 +316,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {feat.copy && text.trim() && <button type="button" className="link small-link copy-line" onClick={(e) => copyText(text, e.currentTarget)}>{t('⧉ 本文をコピー')}</button>}
           </div>
         )}
-        <EntryThread entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
+        <EntryThread openInitially={!!initialPrevious} entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
           draft={{ title, text, speaker: speaker ?? undefined, talkedOn }}
           onPrevious={(previous) => {
             if (previous !== previousId) setPreviousReply('');

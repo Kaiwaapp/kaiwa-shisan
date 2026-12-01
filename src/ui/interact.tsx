@@ -4,7 +4,7 @@ import type { FolderScope, ID } from '../core/types';
 import type { Store } from '../core/store';
 import { foldersOf, folderDescendants, folderPath } from '../core/store';
 import { folderChoices } from './folders';
-import { useData, useStore } from './hooks';
+import { go, useData, useStore } from './hooks';
 import { t } from '../i18n';
 import { useFeatures } from './features';
 import { moveInList } from '../core/search';
@@ -222,6 +222,9 @@ function ItemMenu() {
       )}
       {entry && (
         <>
+          <button className="sheet-item" onClick={act(() => go('/new?previous=' + encodeURIComponent(entry.id) + '&thread=1'))}>
+            <span className="ic">↳</span>{t('続きの話題を書く')}
+          </button>
           <button className="sheet-item" onClick={act(() => copyText(entry.text))}><span className="ic">⧉</span>{t('本文をコピー')}</button>
           {'share' in navigator && (
             <button className="sheet-item" onClick={act(() => navigator.share({ ...(entry.title ? { title: entry.title } : {}), text: entry.title ? `${entry.title}\n${entry.text}` : entry.text }).catch(() => {}))}>
