@@ -402,10 +402,11 @@ export class Store {
 
   async updatePerson(id: ID, patch: Partial<Pick<Person, 'name' | 'memo' | 'reading' | 'folderId' | 'groupIds' | 'profile' | 'relation'>>) {
     const p = this.data.people.find((x) => x.id === id);
-    if (!p) return;
+    if (!p) return false;
     const next = { ...p, ...patch, sample: undefined, updatedAt: Date.now() };
     await this.repo.putPerson(next);
     this.set({ ...this.data, people: this.data.people.map((x) => (x.id === id ? next : x)) });
+    return true;
   }
 
   /** 人を削除。話題自体は残し、その人の紐づけだけ外す */

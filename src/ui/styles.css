@@ -865,8 +865,24 @@ html.kb-open .ad-banner { display: none; }
 }
 .row-item .name .chip.relation { margin-inline-start: 6px; vertical-align: 1px; }
 
-.entry-image-add { width: fit-content; min-height: 32px; }
+.entry-image-add { display: inline-flex; align-items: center; gap: 4px; width: fit-content; min-height: 32px; }
+.entry-image-add .icon { width: 16px; height: 16px; flex: none; }
 
 .thread-index .row-item { width: 100%; text-align: start; }
 
 .bulk-tag-choices { max-height: 12rem; overflow: auto; }
+
+
+.entry-header-views { display: inline-flex; gap: 8px; flex: none; }
+.header-side.with-lead:has(.entry-header-views) { min-width: max-content; gap: 4px; }
+
+.person-settings-form { min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+.person-save > .ai-msg:not(:empty) { margin-block-start: 6px; }
+.person-save > [role="status"] { color: var(--accent); }
+.person-save-spinner {
+  display: inline-block; width: 1em; height: 1em; margin-inline-end: 6px; vertical-align: -.14em;
+  border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%;
+  animation: person-save-spin .8s linear infinite;
+}
+@keyframes person-save-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .person-save-spinner { animation: none; } }

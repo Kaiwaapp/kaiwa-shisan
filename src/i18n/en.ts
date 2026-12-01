@@ -929,7 +929,7 @@ const en: Record<string, string> = {
   '設定の「話題」で画像の添付がオフのため、今は添付されません': 'Image attachments are off in Settings > Topics, so nothing is attached right now',
   '画像を読み込めませんでした': "Couldn't read the image",
   '画像を準備中…': 'Preparing image…',
-  '🖼 画像を添付': '🖼 Attach image',
+  '画像を添付': 'Attach image',
   '画像{n}枚が付いています（設定の「話題」で画像の添付をオンにすると表示されます）': '{n} image(s) attached (turn on image attachments in Settings > Topics to see them)',
   '添付画像も含める（{n}枚）': 'Include attached images ({n})',
   '画像を含めるとファイルが大きくなります': 'Including images makes the file larger',
