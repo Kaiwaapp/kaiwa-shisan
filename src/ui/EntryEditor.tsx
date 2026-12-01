@@ -38,14 +38,14 @@ function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
 }
 
 
-export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread, openOcr, initialImage }: {
+export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread, openOcr, initialOcr }: {
   id?: ID;
   initialPerson?: ID;
   initialReply?: ImportDraft;
   initialPrevious?: ID;
   returnToThread?: boolean;
   openOcr?: boolean;
-  initialImage?: File;
+  initialOcr?: { text: string; file?: File };
   initialTopic?: ID;
   initialFolder?: ID;
   /** グループの画面から開いたとき、そのグループを最初から相手に入れる */
@@ -63,7 +63,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const [previousReply, setPreviousReply] = useState(existing?.previousReply ?? '');
   useEffect(() => { if (id) store.markViewed('entry', id); }, [store, id]);
   const [title, setTitle] = useState(existing?.title ?? initialReply?.title ?? '');
-  const [text, setText] = useState(existing?.text ?? initialReply?.text ?? '');
+  const [text, setText] = useState(existing?.text ?? initialReply?.text ?? initialOcr?.text ?? '');
   const [memo, setMemo] = useState(existing?.memo ?? initialReply?.memo ?? '');
   const [memoOpen, setMemoOpen] = useState(!!(existing?.memo ?? initialReply?.memo));
   const [ocrOpen, setOcrOpen] = useState(!!openOcr);
@@ -152,8 +152,14 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
       setAiNewTopics((xs) => [...xs, name]);
     }
   };
+  const addedOcrImage = useRef(false);
+  useEffect(() => {
+    if (!initialOcr?.file || !feat.images || addedOcrImage.current) return;
+    addedOcrImage.current = true;
+    void attachImages([initialOcr.file]);
+  }, [initialOcr, feat.images]);
+
   const ai = useEntryAi({
-    initialImage,
     text,
     setText,
     knownPeople: data.people.map((p) => p.name),
@@ -168,7 +174,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   // 開いた時点の内容。これと違えば「入力した」とみなし、キャンセル時に確認する
   const [initial] = useState(() => JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply, speaker]));
   const dirty = !saving && (
-    !!initialReply ||
+    !!initialReply || !!initialOcr ||
     JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply, speaker]) !== initial || newPeople.length > 0 || newTopics.length > 0 || newFav
   );
   const [asking, setAsking] = useState(false);
