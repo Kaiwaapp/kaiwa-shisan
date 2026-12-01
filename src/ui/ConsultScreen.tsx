@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { aiErrorMessage, draftConsultReply } from '../core/ai';
+import { aiErrorMessage, draftConsultReply, transcribeImage } from '../core/ai';
 import { deviceReplyError, makeConsultReplies, promptOnDeviceWithFallback, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
 import { loadReplyStyle } from '../core/replyStyle';
 import type { ImportDraft } from '../core/importers';
@@ -40,7 +40,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   consultation: Consultation;
   setConsultation: Dispatch<SetStateAction<Consultation>>;
   onOpenReply: (draft: ImportDraft) => void;
-  onOpenEntryOcr: (file: File) => void;
+  onOpenEntryOcr: (text: string, file?: File) => void;
   requestedTool?: AiTool;
   voiceTool: ReactNode;
   chatTool: ReactNode;
@@ -50,6 +50,9 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const [ai] = useAiSettings();
   const [ocrTarget, setOcrTarget] = usePref<'topic' | 'profile'>('ocr:target', 'topic');
   const ocrFile = useRef<HTMLInputElement>(null);
+  const [imageResult, setImageResult] = useState<{ file: File; original: string; text: string }>();
+  const [imageBusy, setImageBusy] = useState<'read' | 'polish'>();
+  const [imageError, setImageError] = useState('');
   const [ocrPerson, setOcrPerson] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -159,6 +162,35 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     </div>
   </>;
 
+  const readTopicImage = async (file: File) => {
+    setImageResult(undefined);
+    setImageError('');
+    setImageBusy('read');
+    try {
+      if (!file.type.startsWith('image/')) throw new Error(t('画像を読み込めませんでした'));
+      const text = (provider === 'api' ? (await transcribeImage(ai.apiKey, file)).text
+        : await (await import('../core/localOcr')).readImageOnDevice(file)).trim();
+      if (!text) throw new Error(t('文字が見つかりませんでした'));
+      setImageResult({ file, original: text, text });
+    } catch (err) {
+      setImageError(provider === 'api' ? aiErrorMessage(err) : (err as Error).message === t('文字が見つかりませんでした')
+        ? t('文字が見つかりませんでした') : t('端末内で画像の文字を読み取れませんでした。画像や通信を確認してください。'));
+    } finally { setImageBusy(undefined); }
+  };
+
+  const polishTopicImage = async () => {
+    if (!imageResult?.text.trim() || imageBusy) return;
+    setImageError('');
+    setImageBusy('polish');
+    try {
+      const { polishTranscript } = await import('../core/voicePolish');
+      const text = await polishTranscript(imageResult.text, AbortSignal.timeout(240000), undefined, { source: 'image', provider });
+      setImageResult({ ...imageResult, text });
+    } catch {
+      setImageError(t('読み取った文字を整えられませんでした。本文はそのまま残しています。'));
+    } finally { setImageBusy(undefined); }
+  };
+
   const panels: Record<AiTool, ReactNode> = {
     reply: <div className="form">
       {conversationField(true)}
@@ -246,18 +278,35 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     practice: <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />,
     tags: <BulkTags aiProvider={aiProvider} />,
     ocr: <section className="panel form">
-      <ChoiceField label={t('登録先')} value={ocrTarget} onChange={setOcrTarget}
+      <ChoiceField label={t('登録先')} value={ocrTarget} onChange={setOcrTarget} disabled={!!imageBusy}
         options={[{ value: 'topic', label: t('話題') }, { value: 'profile', label: t('プロフィール') }]} />
       {ocrTarget === 'topic' && <>
-        <AiProviderPicker provider={provider} choose={choose} disabled={false} />
-        <button className="btn small primary" type="button" disabled={provider === 'api' && !ready}
+        <AiProviderPicker provider={provider} choose={choose} disabled={!!imageBusy} />
+        <button className={imageResult ? "btn small" : "btn small primary"} type="button" disabled={!!imageBusy || provider === 'api' && !ready}
           onClick={() => ocrFile.current?.click()}>{t('画像を選ぶ')}</button>
         <input ref={ocrFile} type="file" accept="image/*" hidden onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
-          if (file?.type.startsWith('image/')) onOpenEntryOcr(file);
+          if (file) void readTopicImage(file);
         }} />
         {provider === 'api' && !ready && <p className="muted small">{t('設定でClaudeのAPIキーを入れてください。')}</p>}
+        {imageBusy && <p className="muted small" role="status">{t(imageBusy === 'read' ? '読み取り中…' : 'AIで整えています…')}</p>}
+        {imageError && <p className="ai-msg error" role="alert">{imageError}</p>}
+        {imageResult && <>
+          <label className="field">{t('読み取った文字')}
+            <textarea className="textarea" rows={6} value={imageResult.text} disabled={!!imageBusy}
+              onChange={(event) => setImageResult({ ...imageResult, text: event.target.value })} />
+          </label>
+          {provider === 'api' && <p className="muted small">{t('AIで整えると、読み取った文字をClaudeに送ります。')}</p>}
+          <div className="consult-actions">
+            <button className="btn small" type="button" disabled={!!imageBusy || !imageResult.text.trim() || !canGenerate}
+              onClick={() => void polishTopicImage()}>{t('AIで整える')}</button>
+            {imageResult.text !== imageResult.original && <button className="link small-link" type="button" disabled={!!imageBusy}
+              onClick={() => setImageResult({ ...imageResult, text: imageResult.original })}>{t('元の読み取り結果に戻す')}</button>}
+          </div>
+          <button className="btn small primary" type="button" disabled={!!imageBusy || !imageResult.text.trim()}
+            onClick={() => onOpenEntryOcr(imageResult.text.trim(), ai.ocrAttach ? imageResult.file : undefined)}>{t('話題に入力')}</button>
+        </>}
       </>}
       {ocrTarget === 'profile' && data.people.length > 0 && <>
         <ChoiceField label={t('プロフィールを作る相手')} value={ocrPerson} onChange={setOcrPerson}

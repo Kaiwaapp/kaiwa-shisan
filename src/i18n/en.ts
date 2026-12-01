@@ -4,6 +4,14 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  "この環境では動作未確認": "Operation unverified in this environment",
+  "端末内AIが動かない場合は、外部APIをお試しください。": "If on-device AI does not work, try the external API.",
+  "AIで整えると、読み取った文字をClaudeに送ります。": "Tidying up with AI sends the recognized text to Claude.",
+  "読み取った文字を整えられませんでした。本文はそのまま残しています。": "Could not tidy up the recognized text. Your text was kept.",
+  "話題に入力": "Use in a topic",
+  "元の読み取り結果に戻す": "Restore original text",
+  "読み取った文字": "Recognized text",
+  "AIで整えています…": "Tidying up with AI…",
   '登録先': 'Save as',
   '画像を選ぶ': 'Choose image',
   '設定でClaudeのAPIキーを入れてください。': 'Enter your Claude API key in Settings.',

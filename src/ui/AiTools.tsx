@@ -36,7 +36,6 @@ export const yenText = (y: number) =>
 
 /** 話題の編集画面で使う。スクショ文字起こしボタン・貼り付け対応・タグ/相手の提案 */
 export function useEntryAi(opts: {
-  initialImage?: File;
   text: string;
   setText: (f: (prev: string) => string) => void;
   knownPeople: string[];
@@ -79,13 +78,6 @@ export function useEntryAi(opts: {
       setBusy('');
     }
   };
-
-  const startedImage = useRef<File | undefined>(undefined);
-  useEffect(() => {
-    if (!opts.initialImage || startedImage.current === opts.initialImage) return;
-    startedImage.current = opts.initialImage;
-    void ocr(opts.initialImage);
-  }, [opts.initialImage]);
 
   const onPaste = (e: ClipboardEvent) => {
     if (!ocrReady(s) || busy || (provider === 'api' && !apiReady)) return;

@@ -51,17 +51,19 @@ export function AiProviderPicker({ provider, choose, disabled }: {
   choose: (provider: Provider) => void;
   disabled: boolean;
 }) {
-  return <ChoiceField label={t('AIの処理方法')} value={provider} onChange={choose} disabled={disabled} options={[
+  return <><ChoiceField label={t('AIの処理方法')} value={provider} onChange={choose} disabled={disabled} options={[
     { value: 'device', label: t('端末内AI') },
     { value: 'api', label: t('外部API（Claude）') },
-  ]} />;
+  ]} />
+    {provider === 'device' && <DeviceAiVerificationNote />}
+  </>;
 }
 
 export function DeviceAiUnavailable({ recheck }: { recheck: () => void }) {
-  return <>
-    <p className="muted small">{t('このブラウザでは端末内AIを利用できません。ブラウザの設定を確認するか、別のブラウザでお試しください。')}</p>
+  return <div className="ai-browser-notice unavailable" role="status">
+    <p>{t('このブラウザでは端末内AIを利用できません。ブラウザの設定を確認するか、別のブラウザでお試しください。')}</p>
     <button className="link small-link" type="button" onClick={recheck}>{t('端末内AIを再確認')}</button>
-  </>;
+  </div>;
 }
 
 export function DeviceAiInfo({ engine }: { engine?: DeviceEngine | null }) {
@@ -76,5 +78,8 @@ export function DeviceAiVerificationNote() {
   const ua = navigator.userAgent;
   if (!/iPhone|iPad|iPod|Android|Edg\/|Firefox\/|Safari\//i.test(ua)) return null;
   if (/Chrome\//i.test(ua) && !/Android|Edg\//i.test(ua)) return null;
-  return <p className="muted small">{t('このブラウザ・端末での動作は未確認です。端末内AIの利用可否は利用時に判定します。')}</p>;
+  return <div className="ai-browser-notice">
+    <strong>{t('この環境では動作未確認')}</strong>
+    <p>{t('端末内AIが動かない場合は、外部APIをお試しください。')}</p>
+  </div>;
 }
