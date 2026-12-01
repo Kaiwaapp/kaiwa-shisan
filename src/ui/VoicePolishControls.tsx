@@ -1,6 +1,6 @@
 import { aiErrorMessage } from '../core/ai';
 import { useAiSettings } from './AiTools';
-import { AiProviderPicker, DeviceAiUnavailable, DeviceAiVerificationNote, useAiProvider } from './AiProvider';
+import { AiProviderPicker, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { deviceReplyError } from '../core/deviceReplies';
 import { polishTranscript, voicePolishPref, voicePolishProvider, voicePolishProviderPref } from '../core/voicePolish';
@@ -29,7 +29,7 @@ export function VoicePolishSetting({ disabled }: { disabled: boolean }) {
     <input type="checkbox" checked={mode === 'auto'} disabled={disabled || (unavailable && mode !== 'auto')}
       onChange={(event) => setMode(event.target.checked ? 'auto' : 'manual')} />
     <span>{t('文字起こしの完了後にAIで自動で整える')}</span>
-  </label>{provider === 'device' && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}</>;
+  </label>{provider === 'device' && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}</>;
 }
 
 export function VoicePolishControls({ original, text, disabled, onChange, onBusy }: {
@@ -80,7 +80,7 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
       {text !== original && <button className="link small-link" type="button" disabled={disabled || busy}
         onClick={() => onChange(original)}>{t('文字起こしの原文に戻す')}</button>}
     </div>
-    {!api && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
+    {!api && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
     {busy && <p className="muted small" role="status">{voiceStatus({ phase: 'polishing', percent })}</p>}
     {error && <p className="ai-msg error" role="alert">{error}</p>}
   </div>;

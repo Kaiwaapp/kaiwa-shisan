@@ -485,6 +485,17 @@ body.dragging { cursor: grabbing; }
 .ai-bar { display: flex; flex-wrap: wrap; gap: 8px; }
 .ai-msg { margin: 0; font-size: 13px; color: var(--muted); }
 .ai-msg.error { color: var(--danger); }
+.ai-browser-notice {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--muted);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.ai-browser-notice p { margin: 0; }
+.ai-browser-notice strong { display: block; margin-bottom: 3px; }
+.ai-browser-notice.unavailable { border-inline-start-color: var(--danger); }
 .ai-sug { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .ai-sug-head { display: flex; align-items: center; gap: 12px; }
 .ai-sug-head > span { flex: 1; }
