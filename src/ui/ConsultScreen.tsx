@@ -36,10 +36,11 @@ const PURPOSES: Record<keyof typeof REPLY_PURPOSES, string> = {
   plan: '日程を決める', feelings: '気持ちを伝える', decline: 'やんわり断る', apologize: '謝る', thank: 'お礼を伝える',
 };
 
-export default function ConsultScreen({ consultation, setConsultation, onOpenReply, requestedTool, voiceTool, chatTool }: {
+export default function ConsultScreen({ consultation, setConsultation, onOpenReply, onOpenEntryOcr, requestedTool, voiceTool, chatTool }: {
   consultation: Consultation;
   setConsultation: Dispatch<SetStateAction<Consultation>>;
   onOpenReply: (draft: ImportDraft) => void;
+  onOpenEntryOcr: (file: File) => void;
   requestedTool?: AiTool;
   voiceTool: ReactNode;
   chatTool: ReactNode;
@@ -47,6 +48,8 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const data = useData();
   const { copy, voiceInput } = useFeatures();
   const [ai] = useAiSettings();
+  const [ocrTarget, setOcrTarget] = usePref<'topic' | 'profile'>('ocr:target', 'topic');
+  const ocrFile = useRef<HTMLInputElement>(null);
   const [ocrPerson, setOcrPerson] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -243,15 +246,27 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     practice: <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />,
     tags: <BulkTags aiProvider={aiProvider} />,
     ocr: <section className="panel form">
-      <button className="btn small primary" type="button" onClick={() => go('/new?ocr=1')}>{t('画像から話題を作る')}</button>
-      {data.people.length > 0 && <>
+      <ChoiceField label={t('登録先')} value={ocrTarget} onChange={setOcrTarget}
+        options={[{ value: 'topic', label: t('話題') }, { value: 'profile', label: t('プロフィール') }]} />
+      {ocrTarget === 'topic' && <>
+        <AiProviderPicker provider={provider} choose={choose} disabled={false} />
+        <button className="btn small primary" type="button" disabled={provider === 'api' && !ready}
+          onClick={() => ocrFile.current?.click()}>{t('画像を選ぶ')}</button>
+        <input ref={ocrFile} type="file" accept="image/*" hidden onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file?.type.startsWith('image/')) onOpenEntryOcr(file);
+        }} />
+        {provider === 'api' && !ready && <p className="muted small">{t('設定でClaudeのAPIキーを入れてください。')}</p>}
+      </>}
+      {ocrTarget === 'profile' && data.people.length > 0 && <>
         <ChoiceField label={t('プロフィールを作る相手')} value={ocrPerson} onChange={setOcrPerson}
           options={[{ value: '', label: t('未設定') }, ...data.people.map(({ id, name }) => ({ value: id, label: name }))]} />
         <button className="btn small" type="button" disabled={!ocrPerson} onClick={() => go('/people/' + encodeURIComponent(ocrPerson) + '?ocr=1')}>
           {t('画像からプロフィールを作る')}
         </button>
       </>}
-      {!data.people.length && <button className="link small-link" type="button" onClick={() => go('/people/new')}>{t('人を追加')}</button>}
+      {ocrTarget === 'profile' && !data.people.length && <button className="link small-link" type="button" onClick={() => go('/people/new')}>{t('人を追加')}</button>}
     </section>,
     voice: voiceTool,
     chat: chatTool,

@@ -38,13 +38,14 @@ function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
 }
 
 
-export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread, openOcr }: {
+export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread, openOcr, initialImage }: {
   id?: ID;
   initialPerson?: ID;
   initialReply?: ImportDraft;
   initialPrevious?: ID;
   returnToThread?: boolean;
   openOcr?: boolean;
+  initialImage?: File;
   initialTopic?: ID;
   initialFolder?: ID;
   /** グループの画面から開いたとき、そのグループを最初から相手に入れる */
@@ -152,6 +153,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
     }
   };
   const ai = useEntryAi({
+    initialImage,
     text,
     setText,
     knownPeople: data.people.map((p) => p.name),
