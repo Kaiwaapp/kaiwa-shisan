@@ -1,3 +1,4 @@
+import type { TagSource } from './types';
 import { threadDescendants } from './conversationThread';
 import type { ImportDraft } from './importers';
 import type { Repository } from './repository';
@@ -136,6 +137,15 @@ export class Store {
     for (const e of list) await this.repo.putEntry(e);
     const m = new Map(list.map((e) => [e.id, e]));
     this.set({ ...this.data, entries: this.data.entries.map((e) => m.get(e.id) ?? e) });
+  }
+
+  async addTagsToEntries(tags: ReadonlyMap<ID, readonly ID[]>, source: TagSource) {
+    const updated = await this.repo.addEntryTags(tags, source);
+    if (updated.length) {
+      const byId = new Map(updated.map((entry) => [entry.id, entry]));
+      this.set({ ...this.data, entries: this.data.entries.map((entry) => byId.get(entry.id) ?? entry) });
+    }
+    return updated.length;
   }
 
   // ---- 話題 ----

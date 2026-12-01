@@ -10,7 +10,7 @@ import {
 import { back, formatDate, go, useData, usePref, useStore } from './hooks';
 import { folderDescendants, folderPath, foldersOf } from '../core/store';
 import { Crumbs, FoldHeader, FolderEdit, FolderRows, FolderSelect, TitleIcons, useFold, UpButton, makeDeepCount, rootHref } from './folders';
-import { PressHint, reorderProps, SelectButton, SelectionBar, Sheet, toast, useInteract, usePress, useReorderList, SelectMark, type ItemRef } from './interact';
+import { PressHint, reorderProps, SelectButton, SelectionBar, toast, useInteract, usePress, useReorderList, SelectMark, type ItemRef } from './interact';
 import type { Folder } from '../core/types';
 import { ChoiceField } from './ChoiceField';
 import { EntryList, EntryPreview, FavToggle, Header, LoadMore, SearchBox, SortSelect, useIncremental } from './components';
@@ -49,6 +49,8 @@ function EntryToolbar({ count, sort, onSort, showReply }: {
     <div className="toolbar entry-toolbar">
       <span className="count">{count}</span>
       {showReply && <ReplyImportShortcut />}
+      {showReply && <button className="icon-btn" type="button" aria-label={t('スレッド一覧を開く')} title={t('スレッド一覧を開く')}
+        onClick={() => go('/threads')}><Icon name="reply" /></button>}
       <SortSelect value={sort} options={ENTRY_SORTS} onChange={onSort} />
     </div>
   );
@@ -731,12 +733,11 @@ export function TopicScreen({ id }: { id: ID }) {
   const feat = useFeatures();
   const topic = data.topics.find((t) => t.id === id);
   useEffect(() => { store.markViewed('topic', id); }, [store, id]);
-  const [tab, setTab] = useState<'entries' | 'calendar' | 'settings'>('entries');
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [tab, setTab] = useState<'entries' | 'calendar'>('entries');
   const [name, setName] = useState(topic?.name ?? '');
   const [reading, setReading] = useState(topic?.reading ?? '');
   const [tfolder, setTfolder] = useState<ID | null>(topic?.folderId ?? null);
-  const tdirty = tab === 'settings' && !!topic && (name !== topic.name || reading !== (topic.reading ?? '') || tfolder !== (topic.folderId ?? null));
+  const tdirty = !!topic && (name !== topic.name || reading !== (topic.reading ?? '') || tfolder !== (topic.folderId ?? null));
   const saveTopic = async () => {
     if (!name.trim()) return false;
     await store.updateTopic(id, { name: name.trim(), reading: reading.trim(), folderId: tfolder });
@@ -757,16 +758,7 @@ export function TopicScreen({ id }: { id: ID }) {
 
   if (!topic) return <Missing />;
   const choose = (next: typeof tab) => {
-    setOptionsOpen(false);
-    if (next === tab) return;
-    tguard.guard(() => {
-      if (next === 'settings') {
-        setName(topic.name);
-        setReading(topic.reading ?? '');
-        setTfolder(topic.folderId ?? null);
-      }
-      setTab(next);
-    });
+    if (next !== tab) tguard.guard(() => setTab(next));
   };
   return (
     <div className="screen">
@@ -775,25 +767,15 @@ export function TopicScreen({ id }: { id: ID }) {
         left={<button className="link" onClick={() => confirmLeave(() => back('/topics'))}>{t('‹ タグ')}</button>}
         right={<span className="topic-header-actions">
           <FavToggle kind="topic" id={id} on={!!topic.favorite} className="in-header" />
-          <button className="icon-btn topic-options" type="button" aria-label={t('タグの表示と設定')}
-            aria-haspopup="dialog" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(true)}>⋯</button>
+          <button className="icon-btn" type="button" aria-label={t(tab === 'calendar' ? '話題一覧に戻る' : 'カレンダー')}
+            onClick={() => choose(tab === 'calendar' ? 'entries' : 'calendar')}><Icon name={tab === 'calendar' ? 'list' : 'schedule'} /></button>
         </span>}
       />
-      {optionsOpen && <Sheet title={t('タグの表示と設定')} onClose={() => setOptionsOpen(false)}>
-        <button className="sheet-item" type="button" aria-pressed={tab === 'entries'} onClick={() => choose('entries')}>
-          <span className="ic"><Icon name="list" /></span>{t('話題一覧')}
-        </button>
-        <button className="sheet-item" type="button" aria-pressed={tab === 'calendar'} onClick={() => choose('calendar')}>
-          <span className="ic"><Icon name="schedule" /></span>{t('カレンダー')}
-        </button>
-        <button className="sheet-item" type="button" aria-pressed={tab === 'settings'} onClick={() => choose('settings')}>
-          <span className="ic"><Icon name="settings" /></span>{t('タグの設定')}
-        </button>
-      </Sheet>}
-      {tab !== 'entries' && <button type="button" className="link small-link" onClick={() => choose('entries')}>{t('‹ 話題一覧')}</button>}
       {tguard.sheet}
-      {tab === 'settings' && (
-        <section className="form detail-edit">
+      {tab === 'entries' && (
+        <details className="entry-details">
+          <summary>{t('タグの情報')}{topic.reading && <span className="muted small">{topic.reading}</span>}</summary>
+          <section className="form detail-edit">
           <section className="field">
             <label>{t('タグの名前')}</label>
             <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -816,7 +798,8 @@ export function TopicScreen({ id }: { id: ID }) {
           }}>
             {t('このタグを削除')}
           </button>
-        </section>
+          </section>
+        </details>
       )}
       {tab === 'calendar' && <EntryCalendar entries={entries} hideTopicId={id} />}
       {tab === 'entries' && <>

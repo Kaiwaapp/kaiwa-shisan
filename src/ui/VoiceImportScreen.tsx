@@ -1,3 +1,4 @@
+import { VoicePolishControls, VoicePolishSetting } from './VoicePolishControls';
 import { useEffect, useState } from 'react';
 import { maxVoiceBytes, runVoiceQueue, saveVoiceSchedule, voiceProgress, voiceProgressEvent, voiceSchedule } from '../core/voiceQueue';
 import { isVoiceFile, voiceFileAccept } from '../core/voiceFile';
@@ -94,6 +95,8 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
           <h2>{t('読み込んだ録音')}</h2>
           <ChoiceField label={t('録音の言語')} value={language} onChange={setLanguage} disabled={starting || !!progress}
             options={[{ value: 'ja', label: t('日本語') }, { value: 'en', label: t('英語') }, { value: 'auto', label: t('自動判定') }]} />
+          <VoicePolishSetting disabled={starting || !!progress} />
+          <p className="muted small">{t('文章の整形には端末内AIを使います。自動で整えた場合も、内容を確認してから話題に保存します。')}</p>
           <button className="btn small primary" type="button" disabled={adding || starting || !!progress || !ready} onClick={() => void process()}>
             {t('今すぐ文字起こし')}
           </button>
@@ -134,8 +137,10 @@ function VoiceItem({ job, people, progress, busy, onRetry }: {
   const [personId, setPersonId] = useState(job.personId ?? '');
   const [edited, setEdited] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [polishing, setPolishing] = useState(false);
+  const [retriedPolish, setRetriedPolish] = useState(false);
   const [error, setError] = useState('');
-  const text = edited ?? job.transcript ?? '';
+  const text = edited ?? job.polishedTranscript ?? job.transcript ?? '';
   const phase = progress?.phase;
   const suspect = !!text && repeatingTranscript(text);
   const act = async (action: () => Promise<unknown>) => {
@@ -153,12 +158,15 @@ function VoiceItem({ job, people, progress, busy, onRetry }: {
     {!phase && !job.failure && job.audio && <p className="muted small">{t('待機中')}</p>}
     {job.transcript && <>
       <label className="field">{t('タイトル')}<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label className="field">{t('本文')}<textarea className="textarea" rows={5} value={text} onChange={(event) => setEdited(event.target.value)} /></label>
+      <label className="field">{t('本文')}<textarea className="textarea" rows={5} value={text} disabled={polishing || phase === 'polishing'} onChange={(event) => setEdited(event.target.value)} /></label>
+      <VoicePolishControls original={job.transcript} text={text} disabled={busy || saving} onBusy={setPolishing}
+        onChange={(value) => { setEdited(value); setRetriedPolish(true); }} />
+      {job.polishFailed && !retriedPolish && <p className="muted small" role="status">{t('自動で整えられなかったため、原文を表示しています。')}</p>}
       <label className="field">{t('最初に話した日')}<input type="date" value={day} onChange={(event) => setDay(event.target.value)} /></label>
       {people.length > 0 && <ChoiceField label={t('話した相手')} value={personId} onChange={setPersonId}
         options={[{ value: '', label: t('未設定') }, ...people.map(({ id, name }) => ({ value: id, label: name }))]} />}
       {suspect && <p className="ai-msg error" role="alert">{t('同じ文が繰り返されています。本文を直すか、元の録音を追加し直してください。')}</p>}
-      <button className="btn small primary" type="button" disabled={saving || busy || !text.trim() || !day || suspect}
+      <button className="btn small primary" type="button" disabled={saving || busy || polishing || !text.trim() || !day || suspect}
         onClick={() => void act(async () => {
           if (!await store.saveVoiceDraft({ ...job, title, transcript: text, talkedOn: day, personId })) throw new Error('Voice draft missing');
           toast(t('保存しました'));
@@ -168,7 +176,7 @@ function VoiceItem({ job, people, progress, busy, onRetry }: {
     <div className="voice-item-actions">
       {job.audio && job.failure && <button className="link small-link" type="button" disabled={busy || saving}
         onClick={onRetry}>{t('この録音をもう一度文字起こし')}</button>}
-      <button className="link small-link danger" type="button" disabled={busy || saving}
+      <button className="link small-link danger" type="button" disabled={busy || saving || polishing}
         onClick={() => { if (confirm(t('この録音の読み込みを取り消しますか？'))) void act(() => store.deleteVoiceJob(job.id)); }}>{t('取り込みを取り消す')}</button>
     </div>
   </article>;

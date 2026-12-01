@@ -9,7 +9,7 @@ import { confirmLeave } from './discard';
 import { InteractProvider, useInteract } from './interact';
 import { TrashScreen, AllEntriesScreen, FolderScreen, NameAllScreen, NameFolderScreen, PersonScreen, TopicScreen } from './screens';
 import { EntryEditor } from './EntryEditor';
-import { ThreadScreen } from './EntryThread';
+import { ThreadListScreen, ThreadScreen } from './EntryThread';
 import { NewNameScreen } from './NewName';
 import { PresetTopicsScreen } from './PresetTopics';
 import { GroupScreen } from './groups';
@@ -141,6 +141,10 @@ function Shell() {
         />
       </div>
     );
+  }
+
+  if (head === 'threads') {
+    return <div className="app"><ThreadListScreen /></div>;
   }
 
   if (head === 'thread' && sub) {

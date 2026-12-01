@@ -24,6 +24,7 @@ export const settingsPreferenceOptions: Record<string, readonly string[]> = {
   'consult:reply-mode': ['natural', 'deepen', 'explore', 'share'],
   'consult:reply-count': ['1', '3', '5'],
   'practice:reply-style': ['natural', 'curious', 'brief', 'reserved'],
+  'voice:polish': ['manual', 'auto'],
   'voice:language': ['ja', 'en', 'auto'],
   'consult:search-count': ['1', '3', '5'],
   'consult:search-fit': TOPIC_SEARCH_FITS,
@@ -32,12 +33,13 @@ export const settingsPreferenceOptions: Record<string, readonly string[]> = {
   'consult:reply-purpose': ['none', 'continue', 'connect', 'invite', 'plan', 'feelings', 'decline', 'apologize', 'thank'],
   'consult:include-situation': ['on', 'off'],
   'consult:allow-new-tags': ['on', 'off'],
+  'import:line:people': ['on', 'off'],
   'import:text:split': ['blank', 'marker', 'none', 'auto'],
   'import:reply:prompt-settings': ['open', 'closed'],
   'import:reply:history-method': ['prompt', 'file'],
 };
 
-for (const key of ['known-tags', 'readings', 'situation', 'new-tags', 'saved-topics', 'only-my-topics', 'consult', 'follow-up', 'save', 'copy-link']) {
+for (const key of ['known-tags', 'readings', 'situation', 'new-tags', 'saved-topics', 'only-my-topics', 'follow-up', 'save', 'copy-link']) {
   settingsPreferenceOptions['import:reply:' + key] = ['on', 'off'];
 }
 for (const source of ['reply', 'text', 'line', 'chatgpt', 'claude']) {

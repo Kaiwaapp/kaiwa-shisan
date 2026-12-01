@@ -1,3 +1,4 @@
+import type { ID, TagSource } from './types';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { VoiceJob } from './voiceTypes';
 import type { Repository } from './repository';
@@ -138,6 +139,28 @@ export class IdbRepository implements Repository {
   async deletePerson(id: string) { await this.write((db) => db.delete('people', id)); }
   async putTopic(t: Topic) { await this.write((db) => db.put('topics', t)); }
   async deleteTopic(id: string) { await this.write((db) => db.delete('topics', id)); }
+  async addEntryTags(tags: ReadonlyMap<ID, readonly ID[]>, source: TagSource): Promise<Entry[]> {
+    return this.write(async (db) => {
+      const tx = db.transaction(['entries', 'topics'], 'readwrite');
+      const topics = new Set(await tx.objectStore('topics').getAllKeys());
+      const entries = tx.objectStore('entries');
+      const updated: Entry[] = [];
+      const updatedAt = Date.now();
+      for (const [id, tagIds] of tags) {
+        const entry = await entries.get(id);
+        if (!entry || entry.deletedAt) continue;
+        const existing = new Set(entry.topics.map(({ topicId }) => topicId));
+        const added = [...new Set(tagIds)].filter((tag) => topics.has(tag) && !existing.has(tag));
+        if (!added.length) continue;
+        const next = { ...entry, updatedAt, topics: [...entry.topics, ...added.map((topicId) => ({ topicId, source }))] };
+        await entries.put(next);
+        updated.push(next);
+      }
+      await tx.done;
+      return updated;
+    });
+  }
+
   async putEntry(e: Entry) { await this.write((db) => db.put('entries', e)); }
   async deleteEntry(id: string) { await this.write((db) => db.delete('entries', id)); }
   async putFolder(f: Folder) { await this.write((db) => db.put('folders', f)); }

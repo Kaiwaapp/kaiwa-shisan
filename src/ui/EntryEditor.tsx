@@ -387,7 +387,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {feat.images && (
               <div className="img-field">
                 <ImageStrip ids={imageIds} pending={pendingImages} onRemove={(x) => setImageIds((xs) => xs.filter((y) => y !== x))} />
-                <button type="button" className="btn small" disabled={imgBusy > 0} onClick={() => imgInput.current?.click()}>
+                <button type="button" className="link small-link entry-image-add" disabled={imgBusy > 0} onClick={() => imgInput.current?.click()}>
                   {imgBusy > 0 ? t('画像を準備中…') : t('🖼 画像を添付')}
                 </button>
                 <input
@@ -410,19 +410,24 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             )}
           </div>
         </details>
-        {ai.panel}
-        {feat.replyDemo && <ReplyDemo people={data.people.map((person) => person.name)} tags={data.topics.map((tag) => tag.name)}
-          onApply={(reply, people, tags) => {
-            setText((body) => body.trim() ? body + '\n\n' + reply : reply);
-            people.forEach(addPerson);
-            tags.forEach(addTopic);
-          }}
-        />}
-        {existing && (
-          <button className="btn danger block" onClick={remove}>
-            {t('この話題を削除')}
-          </button>
-        )}
+        {(existing || feat.replyDemo || ai.panel) && <details className="entry-details">
+          <summary>{t('その他の操作')}</summary>
+          <div className="form">
+            {ai.panel}
+            {feat.replyDemo && <ReplyDemo people={data.people.map((person) => person.name)} tags={data.topics.map((tag) => tag.name)}
+              onApply={(reply, people, tags) => {
+                setText((body) => body.trim() ? body + '\n\n' + reply : reply);
+                people.forEach(addPerson);
+                tags.forEach(addTopic);
+              }}
+            />}
+            {existing && (
+              <button className="btn danger block" onClick={remove}>
+                {t('この話題を削除')}
+              </button>
+            )}
+          </div>
+        </details>}
       </div>
       {asking && (
         <Sheet title={t('保存されていません')} onClose={() => setAsking(false)} cancelLabel={t('編集を続ける')}>

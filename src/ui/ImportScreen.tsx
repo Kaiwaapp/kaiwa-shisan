@@ -77,7 +77,6 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
   const [includeReadings, setIncludeReadings] = useImportToggle('reply:readings');
   const [includeSituation, setIncludeSituation] = useImportToggle('reply:situation');
   const [allowNewTags, setAllowNewTags] = useImportToggle('reply:new-tags', true);
-  const [consult, setConsult] = useImportToggle('reply:consult', true);
   const [includeSavedTopics, setIncludeSavedTopics] = useImportToggle('reply:saved-topics');
   const [followUp, setFollowUp] = useImportToggle('reply:follow-up', true);
   const [saveReply, setSaveReply] = useImportToggle('reply:save', true);
@@ -133,7 +132,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
   const savedTopics = useMemo(() => searchTopics.length ? JSON.stringify(searchTopics) : '', [searchTopics]);
   const replyPrompt = replyInput
     ? makeReplyPrompt(new URL(import.meta.env.BASE_URL, location.origin).href, topics, savedTopics, {
-      consult, search: includeSavedTopics, searchFit: topicSearchFit(searchFit), followUp, save: saveReply, copyLink,
+      consult: true, search: includeSavedTopics, searchFit: topicSearchFit(searchFit), followUp, save: saveReply, copyLink,
       includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
@@ -174,12 +173,8 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
             </div>
             <div id={promptId + '-settings'} className="reply-prompt-options" hidden={promptSettings !== 'open'}>
               <label className="toggle">
-                <input type="checkbox" checked={consult} onChange={(e) => setConsult(e.target.checked)} />
-                <span>{t('1. チャットAIに返信を相談する')}</span>
-              </label>
-              <label className="toggle">
                 <input type="checkbox" checked={includeSavedTopics} onChange={(e) => setIncludeSavedTopics(e.target.checked)} />
-                <span id={promptId + '-search'}>{t('2. 保存済みの話題を探す（{n}件）', { n: entries.length })}</span>
+                <span id={promptId + '-search'}>{t('保存済みの話題を探す（{n}件）', { n: entries.length })}</span>
               </label>
               {includeSavedTopics && entries.length > 0 && (
                 <div className="sub-toggles" role="group" aria-labelledby={promptId + '-search'}>
@@ -212,11 +207,11 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
               {includeSavedTopics && !entries.length && <p className="muted small">{t('検索できる保存済みの話題はまだありません。')}</p>}
               <label className="toggle">
                 <input type="checkbox" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
-                <span>{t('3. 候補がなければ追加で相談する')}</span>
+                <span>{t('候補がなければ追加で相談する')}</span>
               </label>
               <label className="toggle">
                 <input type="checkbox" checked={saveReply} onChange={(e) => setSaveReply(e.target.checked)} />
-                <span>{t('4. 採用した返信の保存用リンクを作る')}</span>
+                <span>{t('採用した返信の保存用リンクを作る')}</span>
               </label>
               {saveReply && (
                 <div className="sub-toggles" role="group" aria-labelledby={promptId + '-save-options'}>
@@ -471,6 +466,7 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
   // 読み方の設定
   const chat: LineChat | null = useMemo(() => (source === 'line' ? parseLine(raw) : null), [source, raw]);
   const [self, setSelf] = useState(() => (chat ? guessSelf(chat) : ''));
+  const [linePeople, setLinePeople] = useImportToggle('line:people', true);
   const [onlyMine, setOnlyMine] = useImportToggle(`${source}:only-mine`);
   const [splitChoice, setSplit] = usePref<TextSplit | 'auto'>('import:text:split', 'auto');
   const split = splitChoice === 'auto' ? guessSplit(raw) : splitChoice;
@@ -494,7 +490,7 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
   if (editsFor !== baseKey) { setEditsFor(baseKey); setEdits({}); }
   const drafts = base.map((d) => {
     const e = { ...d, ...edits[d.key] };
-    return chat || ai_ ? e : { ...e, people: [...new Set([...e.people, ...people])] };
+    return chat ? { ...e, people: linePeople ? e.people : [] } : ai_ ? e : { ...e, people: [...new Set([...e.people, ...people])] };
   });
   const edit = (key: string, patch: Partial<ImportDraft>) => setEdits((x) => ({ ...x, [key]: { ...x[key], ...patch } }));
 
@@ -623,6 +619,10 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
             <label className="toggle">
               <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
               <span>{t('自分が話したことだけ残す')}</span>
+            </label>
+            <label className="toggle">
+              <input type="checkbox" checked={linePeople} onChange={(event) => setLinePeople(event.target.checked)} />
+              <span>{t('会話に出てくる相手も登録して話題に付ける')}</span>
             </label>
             <p className="muted small">{t('話した日ごとに1件にします。スタンプ・写真は省きます。下の一覧で、残したい日だけにチェックを付けられます。')}</p>
           </>
