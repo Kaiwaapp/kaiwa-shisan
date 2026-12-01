@@ -4,7 +4,7 @@ import { makePreparationPrompt, preparationTargets, type PreparationTarget } fro
 import { downloadFile } from './backupUi';
 import { ChoiceField } from './ChoiceField';
 import { Header } from './components';
-import { back, useData, usePref } from './hooks';
+import { back, go, useData, usePref } from './hooks';
 import { copyText } from './interact';
 import './import.css';
 
@@ -58,6 +58,21 @@ export default function AiPreparationScreen() {
         <summary className="link">{t('依頼文を見る')}</summary>
         {showPreview && <pre className="reply-prompt-text">{buildPrompt()}</pre>}
       </details>
+      <section className="panel form">
+        <h2>{t('AIの回答を反映する')}</h2>
+        {(target === 'entry' || target === 'all') && <>
+          <p className="muted small">{t('話題は、AIが返したJSONをコピーして取り込みます。確認画面で内容を直し、残したい話題を選んで保存できます。')}</p>
+          <button className="link small-link" type="button" onClick={() => go('/import/prepared-topics')}>{t('話題の取り込みを開く')}</button>
+        </>}
+        {(target === 'person' || target === 'all') && <>
+          <p className="muted small">{t('人は、AIが返した名前の一覧をコピーして貼り付けます。名前以外の項目は登録後に人の詳細で入力します。')}</p>
+          <button className="link small-link" type="button" onClick={() => go('/import/people')}>{t('人の取り込みを開く')}</button>
+        </>}
+        {target === 'settings' && <p className="muted small">{t('AIが提案した項目と値を見ながら、会話のネタ帳の「設定」で変更します。')}</p>}
+        {target !== 'settings' && target !== 'entry' && target !== 'person' && <p className="muted small">
+          {t('タグを単独で作る場合や、予定・ToDo・グループ・フォルダは、AIの回答を見ながらアプリの追加画面で登録します。')}
+        </p>}
+      </section>
       {error && <p className="ai-msg error" role="alert">{t('ファイルを保存できませんでした。')}</p>}
     </div>
   </div>;

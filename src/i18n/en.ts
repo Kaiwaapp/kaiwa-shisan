@@ -1367,6 +1367,19 @@ const en: Record<string, string> = {
   'タグ候補の作成を中止しました。': 'Stopped suggesting tags.',
   'タグ候補を作成中（{done}/{total}件）': 'Suggesting tags ({done}/{total})',
   '候補の作成を中止': 'Stop generating suggestions',
+  "AIの回答を反映する": "Use the AI response",
+  "話題は、AIが返したJSONをコピーして取り込みます。確認画面で内容を直し、残したい話題を選んで保存できます。": "Copy the JSON that the AI returns to import topics. Review, edit, and select which topics to save.",
+  "話題の取り込みを開く": "Open topic import",
+  "人は、AIが返した名前の一覧をコピーして貼り付けます。名前以外の項目は登録後に人の詳細で入力します。": "Copy and paste the names the AI returns. Add any other details to each person after importing.",
+  "人の取り込みを開く": "Open people import",
+  "AIが提案した項目と値を見ながら、会話のネタ帳の「設定」で変更します。": "Use the suggested items and values to make changes in Settings.",
+  "タグを単独で作る場合や、予定・ToDo・グループ・フォルダは、AIの回答を見ながらアプリの追加画面で登録します。": "Use the app’s add screens for standalone tags, events, to-dos, groups, and folders.",
+  "話題はJSON配列のコードブロックで返してください。本文はtextに入れ、日付が不明ならtalkedOnは空にします。peopleとtagsは名前の配列です。話者が自分と分かる場合だけspeakerを\"self\"にしてください。フォルダ・グループ・スレッドの提案があれば、JSONとは別に書いてください。": "Return topics as a JSON array in a code block. Put the body in text and leave talkedOn blank if unknown. Put names in the people and tags arrays. Set speaker to \"self\" only when I was the speaker. List folder, group, and thread suggestions separately.",
+  "人の名前は名前だけを1行ずつ、プレーンテキストのコードブロックにしてください。読み仮名やプロフィールなどの提案はそのブロックの外に書いてください。": "Return names only, one per line, in a plain text code block. Put readings, profile suggestions, and other details outside that block.",
+  "話題の取り込み": "Import topics",
+  "AIが返した話題のJSONを貼り付け": "Paste the topic JSON from your AI",
+  "話題を読み取れませんでした。AIが返した話題のJSONだけを貼り付けてください。": "Could not read the topics. Paste only the topic JSON returned by your AI.",
+  "話題{n}を取り込む": "Import topic {n}",
 };
 
 export default en;

@@ -23,7 +23,7 @@ export interface ImportDraft {
 }
 
 /** 1件のJSONオブジェクトと、複数件のJSON配列を受け付ける。 */
-export function parseReplyDrafts(raw: string): ImportDraft[] {
+export function parseReplyDrafts(raw: string, preparedTopic = false): ImportDraft[] {
   const input = raw.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, '$1');
   let value: unknown;
   try {
@@ -52,7 +52,7 @@ export function parseReplyDrafts(raw: string): ImportDraft[] {
   const date = today();
   for (const reply of replies) {
     if (!reply || typeof reply !== 'object') return [];
-    const { title, text, memo, people, tags } = reply as Record<string, unknown>;
+    const { title, text, memo, people, tags, talkedOn, speaker } = reply as Record<string, unknown>;
     if (typeof text !== 'string' || !text.trim()) return [];
     const persons = readNames(people);
     const topics = readNames(tags, true);
@@ -62,8 +62,8 @@ export function parseReplyDrafts(raw: string): ImportDraft[] {
       title: typeof title === 'string' ? title.trim() : '',
       text: text.trim(),
       ...(typeof memo === 'string' && memo.trim() ? { memo: memo.trim() } : {}),
-      talkedOn: date,
-      speaker: 'self',
+      talkedOn: preparedTopic && isExactDay(talkedOn) ? talkedOn : date,
+      ...(!preparedTopic || speaker === 'self' ? { speaker: 'self' as const } : {}),
       people: persons.names,
       topics: topics.names,
       ...(persons.readings.size ? { personReadings: persons.readings } : {}),
@@ -71,6 +71,12 @@ export function parseReplyDrafts(raw: string): ImportDraft[] {
     });
   }
   return drafts;
+}
+
+function isExactDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 export function keepKnownReplyTags(draft: ImportDraft, knownTags: ReadonlySet<string>): ImportDraft {
