@@ -1,3 +1,4 @@
+import { appleWebKit } from '../core/appleWebkit';
 import { useEffect, useRef, useState } from 'react';
 import { aiErrorMessage, suggestTags } from '../core/ai';
 import { deviceReplyError } from '../core/deviceReplies';
@@ -28,7 +29,8 @@ export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiPr
   useEffect(() => () => request.current?.abort(), []);
 
   const matched = searchEntries(data, query);
-  const ready = provider === 'device' ? deviceReady : ai.enabled && !!ai.apiKey.trim();
+  const basicTags = provider === 'device' && appleWebKit(navigator.userAgent);
+  const ready = provider === 'device' ? basicTags || deviceReady : ai.enabled && !!ai.apiKey.trim();
   const toggle = (list: ID[], id: ID) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
   const topicNames = new Map(topics.map((tag) => [tag.id, tag.name]));
   const save = async (changes: ReadonlyMap<ID, readonly ID[]>) => {
@@ -130,7 +132,8 @@ export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiPr
       </fieldset>
     </> : <p className="muted small">{t('まだ話題がありません')}</p>}
     {topics.length === 0 && <p className="muted small">{t('タグ候補を出すには、先にタグを登録してください。')}</p>}
-    {provider === 'device' && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
+    {basicTags && <p className="muted small">{t('話題の本文などに名前が含まれるタグを候補に出します。')}</p>}
+    {provider === 'device' && !basicTags && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
     {provider === 'api' && (ready ? <p className="muted small">{t('選んだ話題の本文とメモをClaudeに送ります。')}</p> :
       <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>)}
 

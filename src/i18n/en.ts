@@ -4,6 +4,12 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  "Safariでは端末内AIの動作が不安定です": "On-device AI can be unreliable in Safari",
+  "端末内で空白・改行や一部の句読点を整えます。誤変換の補正には外部APIを選べます。": "Clean up spacing, line breaks and some punctuation on this device. Use the external API to correct recognition errors.",
+  "文章を整える": "Tidy up text",
+  "文字起こしの完了後に自動で整える": "Tidy up automatically after transcription",
+  "話題の本文などに名前が含まれるタグを候補に出します。": "Suggest tags whose names appear in the topic.",
+
   "この環境では動作未確認": "Operation unverified in this environment",
   "端末内AIが動かない場合は、外部APIをお試しください。": "If on-device AI does not work, try the external API.",
   "AIで整えると、読み取った文字をClaudeに送ります。": "Tidying up with AI sends the recognized text to Claude.",

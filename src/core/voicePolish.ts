@@ -1,3 +1,4 @@
+import { appleWebKit } from './appleWebkit';
 import { completeClaudeText, loadAiSettings } from './ai';
 import { promptOnDevice } from './deviceReplies';
 import { repeatingTranscript } from './voiceQuality';
@@ -57,6 +58,13 @@ export async function polishTranscript(text: string, signal: AbortSignal, onProg
   options: { source: 'image'; provider: 'device' | 'api' } | undefined = undefined,
 ) {
   const useApi = (options?.provider ?? voicePolishProvider()) === 'api';
+  signal.throwIfAborted();
+  if (!useApi && typeof navigator !== 'undefined' && appleWebKit(navigator.userAgent)) {
+    return text.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim()).join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/(ました|でした)(?=その後|そして|それから)/gu, '$1。')
+      .trim();
+  }
   const settings = useApi ? loadAiSettings() : undefined;
   if (settings && (!settings.enabled || !settings.apiKey.trim())) throw new Error('Claude API key required');
   const results: string[] = [];

@@ -111,7 +111,7 @@ export function LocalTopicSearch({ data, conversation, topicId, onPick, pickingD
 
   return (
     <section className="panel form consult-panel local-topic-search">
-      <AiProviderPicker provider={provider} choose={(next) => { cancel(); choose(next); }} disabled={busy} />
+      <AiProviderPicker verifiedInWebKit provider={provider} choose={(next) => { cancel(); choose(next); }} disabled={busy} />
       {provider === 'device' ? <>
         <p className="muted small">{t('日本語の会話に近い話題を端末内で探します。初回は検索用データを約60〜75MBダウンロードします。')}</p>
         {deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
