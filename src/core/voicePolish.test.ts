@@ -20,6 +20,13 @@ describe('transcript polishing', () => {
       .resolves.toBe('駅前で待ち合わせしました。その後コーヒーを飲みました。');
   });
 
+  it('keeps the source words when the model makes up a different story', async () => {
+    const source = '昨日は友だちと駅前で待ち合わせをしましたその後近くの店でコーヒーを飲みました';
+    vi.mocked(promptOnDevice).mockResolvedValueOnce('昨日は友だちと公園へ出かけ、池の水を飲みました。');
+    await expect(polishTranscript(source, new AbortController().signal))
+      .resolves.toBe('昨日は友だちと駅前で待ち合わせをしました。その後近くの店でコーヒーを飲みました。');
+  });
+
   it('retries if the device switches to a fallback model', async () => {
     const source = 'After lunch I took the bus home.';
     vi.mocked(promptOnDevice).mockRejectedValueOnce(new DOMException('Use CPU', 'GpuFallback')).mockResolvedValueOnce(source);
