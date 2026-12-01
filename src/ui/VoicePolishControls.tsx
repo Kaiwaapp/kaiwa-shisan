@@ -1,3 +1,4 @@
+import { appleWebKit } from '../core/appleWebkit';
 import { aiErrorMessage } from '../core/ai';
 import { useAiSettings } from './AiTools';
 import { AiProviderPicker, DeviceAiUnavailable, useAiProvider } from './AiProvider';
@@ -20,7 +21,8 @@ export function VoicePolishSetting({ disabled }: { disabled: boolean }) {
   const [, setProvider] = usePref<'device' | 'api'>(voicePolishProviderPref, 'device');
   const provider = useSyncExternalStore(subscribePolishProvider, voicePolishProvider);
   const [ai] = useAiSettings();
-  const unavailable = provider === 'device' ? deviceReady === false : !ai.enabled || !ai.apiKey.trim();
+  const basic = provider === 'device' && appleWebKit(navigator.userAgent);
+  const unavailable = provider === 'device' ? !basic && deviceReady === false : !ai.enabled || !ai.apiKey.trim();
   return <>
     <AiProviderPicker verifiedInWebKit provider={provider} choose={(value) => { setMode('manual'); setProvider(value); dispatchEvent(new Event(polishProviderEvent)); }} disabled={disabled} />
     {provider === 'api' && <p className="muted small">{t('外部で整える場合、文字起こしの文章をClaudeに送ります。')}</p>}
@@ -28,8 +30,8 @@ export function VoicePolishSetting({ disabled }: { disabled: boolean }) {
     <label className="toggle">
     <input type="checkbox" checked={mode === 'auto'} disabled={disabled || (unavailable && mode !== 'auto')}
       onChange={(event) => setMode(event.target.checked ? 'auto' : 'manual')} />
-    <span>{t('文字起こしの完了後にAIで自動で整える')}</span>
-  </label>{provider === 'device' && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}</>;
+    <span>{t(basic ? '文字起こしの完了後に自動で整える' : '文字起こしの完了後にAIで自動で整える')}</span>
+  </label>{provider === 'device' && !basic && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}</>;
 }
 
 export function VoicePolishControls({ original, text, disabled, onChange, onBusy }: {
@@ -42,7 +44,8 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
   const { deviceReady, recheck } = useAiProvider();
   const api = useSyncExternalStore(subscribePolishProvider, voicePolishProvider) === 'api';
   const [ai] = useAiSettings();
-  const unavailable = api ? !ai.enabled || !ai.apiKey.trim() : deviceReady === false;
+  const basic = !api && appleWebKit(navigator.userAgent);
+  const unavailable = api ? !ai.enabled || !ai.apiKey.trim() : !basic && deviceReady === false;
   const [percent, setPercent] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -75,12 +78,13 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
     }
   };
   return <div className="form">
+    {basic && <p className="muted small">{t('端末内で空白・改行や一部の句読点を整えます。誤変換の補正には外部APIを選べます。')}</p>}
     <div className="consult-actions">
-      <button className="btn small" type="button" disabled={unavailable || disabled || busy || !text.trim()} onClick={() => void run()}>{t('AIで整える')}</button>
+      <button className="btn small" type="button" disabled={unavailable || disabled || busy || !text.trim()} onClick={() => void run()}>{t(basic ? '文章を整える' : 'AIで整える')}</button>
       {text !== original && <button className="link small-link" type="button" disabled={disabled || busy}
         onClick={() => onChange(original)}>{t('文字起こしの原文に戻す')}</button>}
     </div>
-    {!api && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
+    {!api && !basic && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
     {busy && <p className="muted small" role="status">{voiceStatus({ phase: 'polishing', percent })}</p>}
     {error && <p className="ai-msg error" role="alert">{error}</p>}
   </div>;

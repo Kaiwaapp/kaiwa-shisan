@@ -1,3 +1,4 @@
+import { appleWebKit } from '../core/appleWebkit';
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply, transcribeImage } from '../core/ai';
 import { deviceReplyError, makeConsultReplies, promptOnDeviceWithFallback, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
@@ -89,6 +90,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const { conversation, reply, topicId, suggestions = [], selected } = consultation;
   const topic = data.entries.find((entry) => entry.id === topicId);
   const ready = ai.enabled && !!ai.apiKey.trim();
+  const basicOcrPolish = provider === 'device' && appleWebKit(navigator.userAgent);
   const canGenerate = provider === 'device' ? deviceReady === true : ready;
 
   const generate = async (device: boolean) => {
@@ -195,7 +197,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     reply: <div className="form">
       {conversationField(true)}
       <section className="panel form consult-panel">
-        <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={busy} />
+        <AiProviderPicker safariInstability provider={provider} choose={choose} disabled={busy} />
         <ChoiceField label={t('返信の目的')} value={purpose} onChange={setPurpose} disabled={busy}
           options={(Object.keys(PURPOSES) as (keyof typeof REPLY_PURPOSES)[]).map((value) => ({ value, label: t(PURPOSES[value]) }))} />
         <ConsultChoices mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
@@ -290,18 +292,19 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
           if (file) void readTopicImage(file);
         }} />
         {provider === 'api' && !ready && <p className="muted small">{t('設定でClaudeのAPIキーを入れてください。')}</p>}
-        {imageBusy && <p className="muted small" role="status">{t(imageBusy === 'read' ? '読み取り中…' : 'AIで整えています…')}</p>}
+        {imageBusy && <p className="muted small" role="status">{t(imageBusy === 'read' ? '読み取り中…' : basicOcrPolish ? '処理中…' : 'AIで整えています…')}</p>}
         {imageError && <p className="ai-msg error" role="alert">{imageError}</p>}
         {imageResult && <>
           <label className="field">{t('読み取った文字')}
             <textarea className="textarea" rows={6} value={imageResult.text} disabled={!!imageBusy}
               onChange={(event) => setImageResult({ ...imageResult, text: event.target.value })} />
           </label>
-          {provider === 'device' && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
+          {basicOcrPolish && <p className="muted small">{t('端末内で空白・改行や一部の句読点を整えます。誤変換の補正には外部APIを選べます。')}</p>}
+          {provider === 'device' && !basicOcrPolish && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
           {provider === 'api' && <p className="muted small">{t('AIで整えると、読み取った文字をClaudeに送ります。')}</p>}
           <div className="consult-actions">
-            <button className="btn small" type="button" disabled={!!imageBusy || !imageResult.text.trim() || !canGenerate}
-              onClick={() => void polishTopicImage()}>{t('AIで整える')}</button>
+            <button className="btn small" type="button" disabled={!!imageBusy || !imageResult.text.trim() || (!basicOcrPolish && !canGenerate)}
+              onClick={() => void polishTopicImage()}>{t(basicOcrPolish ? '文章を整える' : 'AIで整える')}</button>
             {imageResult.text !== imageResult.original && <button className="link small-link" type="button" disabled={!!imageBusy}
               onClick={() => setImageResult({ ...imageResult, text: imageResult.original })}>{t('元の読み取り結果に戻す')}</button>}
           </div>
