@@ -22,7 +22,7 @@ export function VoicePolishSetting({ disabled }: { disabled: boolean }) {
   const [ai] = useAiSettings();
   const unavailable = provider === 'device' ? deviceReady === false : !ai.enabled || !ai.apiKey.trim();
   return <>
-    <AiProviderPicker provider={provider} choose={(value) => { setMode('manual'); setProvider(value); dispatchEvent(new Event(polishProviderEvent)); }} disabled={disabled} />
+    <AiProviderPicker verifiedInWebKit provider={provider} choose={(value) => { setMode('manual'); setProvider(value); dispatchEvent(new Event(polishProviderEvent)); }} disabled={disabled} />
     {provider === 'api' && <p className="muted small">{t('外部で整える場合、文字起こしの文章をClaudeに送ります。')}</p>}
     {provider === 'api' && unavailable && <button className="link small-link" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
     <label className="toggle">

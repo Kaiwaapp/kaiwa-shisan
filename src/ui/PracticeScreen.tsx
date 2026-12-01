@@ -129,7 +129,7 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
             { value: 'brief', label: t('短く返す') },
             { value: 'reserved', label: t('少しそっけない') },
           ]} />
-          <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+          <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={busy} />
           {ready ? <>
             {provider === 'device' ? <DeviceAiInfo engine={engine} />
               : <p className="muted small">{t('選んだ話題と練習中の発言をClaudeに送ります。APIの利用料がかかります。')}</p>}

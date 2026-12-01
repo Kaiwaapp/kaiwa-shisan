@@ -115,7 +115,7 @@ export function useEntryAi(opts: {
 
   const toolbar = (showOcr || showSuggest) && (
     <div className="form">
-      <AiProviderPicker provider={provider} choose={choose} disabled={!!busy} />
+      <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={!!busy} />
       {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章をClaudeに送ります。')}</p>}
       {provider === 'api' && !apiReady && <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
       <div className="ai-bar">

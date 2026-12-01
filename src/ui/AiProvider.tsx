@@ -1,3 +1,4 @@
+import { appleWebKit } from '../core/appleWebkit';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { deviceReplyEngine } from '../core/deviceReplies';
 import { deviceEngineChanged, type DeviceEngine } from '../core/deviceModel';
@@ -46,16 +47,17 @@ export function useAiProvider() {
     recheck: () => { setEngine(undefined); setCheck((n) => n + 1); } };
 }
 
-export function AiProviderPicker({ provider, choose, disabled }: {
+export function AiProviderPicker({ provider, choose, disabled, verifiedInWebKit }: {
   provider: Provider;
   choose: (provider: Provider) => void;
   disabled: boolean;
+  verifiedInWebKit?: boolean;
 }) {
   return <><ChoiceField label={t('AIの処理方法')} value={provider} onChange={choose} disabled={disabled} options={[
     { value: 'device', label: t('端末内AI') },
     { value: 'api', label: t('外部API（Claude）') },
   ]} />
-    {provider === 'device' && <DeviceAiVerificationNote />}
+    {provider === 'device' && <DeviceAiVerificationNote verifiedInWebKit={verifiedInWebKit} />}
   </>;
 }
 
@@ -74,8 +76,9 @@ export function DeviceAiInfo({ engine }: { engine?: DeviceEngine | null }) {
       : '端末内のCPUで処理します。初回は生成モデルを約520MBダウンロードします。')}</p>;
 }
 
-export function DeviceAiVerificationNote() {
+export function DeviceAiVerificationNote({ verifiedInWebKit = false }: { verifiedInWebKit?: boolean }) {
   const ua = navigator.userAgent;
+  if (verifiedInWebKit && appleWebKit(ua)) return null;
   if (!/iPhone|iPad|iPod|Android|Edg\/|Firefox\/|Safari\//i.test(ua)) return null;
   if (/Chrome\//i.test(ua) && !/Android|Edg\//i.test(ua)) return null;
   return <div className="ai-browser-notice">
