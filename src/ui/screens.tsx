@@ -1,5 +1,5 @@
 import { CHAT_AI_LABEL } from './aiTools';
-import { useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { autoFocusRef } from './focus';
 import { PersonProfileSection } from './profile';
 import { entryHasPerson, entryLabel, type ID } from '../core/types';
@@ -49,11 +49,14 @@ function EntryToolbar({ count, sort, onSort, showReply }: {
     <div className="toolbar entry-toolbar">
       <span className="count">{count}</span>
       {showReply && <ReplyImportShortcut />}
-      {showReply && <button className="icon-btn" type="button" aria-label={t('スレッド一覧を開く')} title={t('スレッド一覧を開く')}
-        onClick={() => go('/threads')}><Icon name="reply" /></button>}
       <SortSelect value={sort} options={ENTRY_SORTS} onChange={onSort} />
     </div>
   );
+}
+
+function ThreadShortcut() {
+  return <button className="icon-btn" type="button" aria-label={t('スレッド一覧を開く')} title={t('スレッド一覧を開く')}
+    onClick={() => go('/threads')}><Icon name="reply" /></button>;
 }
 
 // ---- 話題タブ: iPhoneのメモのように、フォルダと話題が並ぶ(フォルダは入れ子可) ----
@@ -130,12 +133,15 @@ export function FolderScreen({ folderId }: { folderId: ID | null }) {
         title={folder ? folder.name : t('話題')}
         lead={<TitleIcons scope="entry" />}
         left={folder ? <UpButton scope="entry" parent={parent} />
-          : !selecting && <button className="icon-btn entry-calendar-toggle" type="button"
-            aria-label={t(showCalendar ? '話題一覧に戻る' : '話題のカレンダーを開く')}
-            title={t(showCalendar ? '話題一覧に戻る' : '話題のカレンダーを開く')}
-            onClick={() => setEntryView(showCalendar ? 'list' : 'calendar')}>
-            <Icon name={showCalendar ? 'list' : 'schedule'} />
-          </button>}
+          : !selecting && <span className="entry-header-views">
+            <button className="icon-btn entry-calendar-toggle" type="button"
+              aria-label={t(showCalendar ? '話題一覧に戻る' : '話題のカレンダーを開く')}
+              title={t(showCalendar ? '話題一覧に戻る' : '話題のカレンダーを開く')}
+              onClick={() => setEntryView(showCalendar ? 'list' : 'calendar')}>
+              <Icon name={showCalendar ? 'list' : 'schedule'} />
+            </button>
+            <ThreadShortcut />
+          </span>}
         right={<span className="header-actions">{!showCalendar && !editing && !adding && !selecting && !flat && <FolderAddButton onClick={() => setAdding(true)} />}{!showCalendar && !editing && <SelectButton />}{folder && !selecting && <button className="link" onClick={() => (editing ? confirmLeave(() => setEditing(false)) : setEditing(true))}>{editing ? t('閉じる') : t('編集')}</button>}</span>}
       />
       <Crumbs scope="entry" path={path} />
@@ -250,6 +256,7 @@ export function TrashScreen() {
 
 // ---- すべての話題: フォルダに関係なく全部(fav ならお気に入りだけ) ----
 export function AllEntriesScreen({ fav }: { fav?: boolean }) {
+  const { sel } = useInteract();
   const data = useData();
   const [q, setQ] = useState('');
   // 入力中は前の結果を出したまま裏で検索し、打鍵を待たせない
@@ -261,7 +268,9 @@ export function AllEntriesScreen({ fav }: { fav?: boolean }) {
   }, [data, dq, sort, fav]);
   return (
     <div className="screen">
-      <Header title={fav ? t('★ お気に入りの話題') : t('すべての話題')} left={<button className="link" onClick={() => back('/')}>{t('‹ 戻る')}</button>} />
+      <Header title={fav ? t('★ お気に入りの話題') : t('すべての話題')}
+        left={<button className="link" onClick={() => back('/')}>{t('‹ 戻る')}</button>}
+        right={!fav && !sel.active && <ThreadShortcut />} />
       <SearchBox value={q} onChange={setQ} placeholder={fav ? t('お気に入りの話題を検索') : t('本文・人・タグで検索（読み仮名も可）')} />
       <EntryToolbar count={t('{n}件', { n: list.length })} sort={sort} onSort={setSort} showReply={!fav} />
       <EntryList
@@ -598,14 +607,31 @@ export function PersonScreen({ id }: { id: ID }) {
   const [prel, setPrel] = useState(person?.relation);
   const pdirty = tab === 'settings' && !!person && (name !== person.name || reading !== (person.reading ?? '') || pfolder !== (person.folderId ?? null)
     || pgroups.join() !== (person.groupIds ?? []).join() || (feat.relations && prel !== person.relation));
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const pendingSave = useRef(false);
+  const saving = saveState === 'saving';
   const savePerson = async () => {
-    if (!name.trim()) return false;
+    if (!name.trim() || pendingSave.current) return false;
+    pendingSave.current = true;
+    setSaveState('saving');
     const next = { name: name.trim(), reading: reading.trim(), folderId: pfolder,
       groupIds: pgroups.filter((g) => data.groups.some((x) => x.id === g)), ...(feat.relations ? { relation: prel } : {}) };
-    await store.updatePerson(id, next);
-    setName(next.name);
-    setReading(next.reading);
-    setPgroups(next.groupIds);
+    try {
+      if (!await store.updatePerson(id, next)) {
+        setSaveState('error');
+        return false;
+      }
+      setName(next.name);
+      setReading(next.reading);
+      setPgroups(next.groupIds);
+      setSaveState('saved');
+      return true;
+    } catch {
+      setSaveState('error');
+      return false;
+    } finally {
+      pendingSave.current = false;
+    }
   };
   const pguard = useDiscardGuard(!!pdirty, name.trim() ? savePerson : undefined);
 
@@ -627,17 +653,18 @@ export function PersonScreen({ id }: { id: ID }) {
     <div className="screen">
       <Header
         title={person.name}
-        left={<button className="link" onClick={() => confirmLeave(() => back('/people'))}>{t('‹ 人')}</button>}
+        left={<button className="link" disabled={saving} onClick={() => confirmLeave(() => back('/people'))}>{t('‹ 人')}</button>}
         right={<FavToggle kind="person" id={id} on={!!person.favorite} className="in-header" />}
       />
       <div className="person-detail-tabs">
-        <SegmentedControl wide label={t('人の詳細の表示')} value={tab}
+        <SegmentedControl wide label={t('人の詳細の表示')} value={tab} disabled={saving}
           items={[{ value: 'profile', label: t(feat.profile ? 'プロフィール' : 'メモ') }, { value: 'entries', label: t('話題') },
             ...(feat.schedule ? [{ value: 'schedule' as const, label: t('予定') }] : []), { value: 'settings', label: t('設定') }]}
           onChange={(next) => {
             if (next === tab) return;
             confirmLeave(() => {
               if (next === 'settings') {
+                setSaveState('idle');
                 setName(person.name);
                 setReading(person.reading ?? '');
                 setPfolder(person.folderId ?? null);
@@ -650,7 +677,7 @@ export function PersonScreen({ id }: { id: ID }) {
       </div>
       {pguard.sheet}
       {tab === 'settings' && (
-        <section className="form detail-edit">
+        <fieldset className="form detail-edit person-settings-form" disabled={saving} aria-label={t('設定')}>
           <section className="field">
             <label>{t('名前')}</label>
             <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -671,9 +698,14 @@ export function PersonScreen({ id }: { id: ID }) {
             <label>{t('グループ（いくつでも）')}</label>
             <GroupToggles value={pgroups} onChange={setPgroups} />
           </section>}
-          <button className="btn primary block" disabled={!name.trim() || !pdirty} onClick={savePerson}>
-            {t('保存')}
-          </button>
+          <div className="person-save">
+            <button className="btn primary block" type="button" disabled={!name.trim() || !pdirty || saving} onClick={savePerson}>
+              {saving && <span className="person-save-spinner" aria-hidden="true" />}
+              {t(saving ? '保存中…' : '保存')}
+            </button>
+            <p className="ai-msg" role="status">{saveState === 'saved' && !pdirty ? t('保存しました') : ''}</p>
+            {saveState === 'error' && <p className="ai-msg error" role="alert">{t('変更を保存できませんでした。もう一度お試しください。')}</p>}
+          </div>
           <MergeBox kind="person" id={id} name={person.name} />
           <button className="btn danger block" onClick={async () => {
             if (!confirm(t('「{name}」を削除しますか？\n話題は残り、この人の紐づけだけ外れます。', { name: person.name }))) return;
@@ -682,7 +714,7 @@ export function PersonScreen({ id }: { id: ID }) {
           }}>
             {t('この人を削除')}
           </button>
-        </section>
+        </fieldset>
       )}
       {tab === 'profile' && <>
         {((feat.groups && (person.groupIds?.length ?? 0) > 0) || (feat.relations && person.relation)) && (

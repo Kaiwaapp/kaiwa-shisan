@@ -1,7 +1,7 @@
 // タブとメニューのアイコン。文字の記号だとiPhoneで「☺」などが色付きの絵文字になり、他と見た目が揃わないため、同じ線の太さのSVGで描く
 import type { ReactNode } from 'react';
 
-export type IconName = 'entry' | 'person' | 'topic' | 'settings' | 'group' | 'folder' | 'schedule' | 'reply' | 'search' | 'microphone' | 'external' | 'list';
+export type IconName = 'entry' | 'person' | 'topic' | 'settings' | 'group' | 'folder' | 'schedule' | 'reply' | 'search' | 'microphone' | 'external' | 'list' | 'image';
 
 const PATHS: Record<IconName, ReactNode> = {
   entry: <><path d="M3.5 20.5H8L20.5 8 16 3.5 3.5 16z" /><path d="M13 6.5l4.5 4.5" /></>,
@@ -13,6 +13,7 @@ const PATHS: Record<IconName, ReactNode> = {
   reply: <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Zm3 6h8m-8 4h5" />,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   search: <><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 4.5 4.5" /></>,
+  image: <><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="9" cy="9.5" r="1.5" /><path d="m5 17 4-3.5 3 2.5 4-4.5 3.5 4" /></>,
   microphone: <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6" /></>,
   external: <path d="M13 5h6v6m0-6-9 9m7-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />,
   schedule: <><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,

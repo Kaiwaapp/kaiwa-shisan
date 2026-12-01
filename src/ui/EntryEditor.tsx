@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { setFeature, useFeatures } from './features';
 import { compressImage, ImageStrip } from './images';
 import { HoldButton } from './fab';
+import { Icon } from './icons';
 import { guessReading } from './reading';
 import { ReplyDemo } from './ReplyDemo';
 import { EntryVoiceInput } from './EntryVoiceInput';
@@ -388,7 +389,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
               <div className="img-field">
                 <ImageStrip ids={imageIds} pending={pendingImages} onRemove={(x) => setImageIds((xs) => xs.filter((y) => y !== x))} />
                 <button type="button" className="link small-link entry-image-add" disabled={imgBusy > 0} onClick={() => imgInput.current?.click()}>
-                  {imgBusy > 0 ? t('画像を準備中…') : t('🖼 画像を添付')}
+                  <Icon name="image" />{imgBusy > 0 ? t('画像を準備中…') : t('画像を添付')}
                 </button>
                 <input
                   ref={imgInput}
