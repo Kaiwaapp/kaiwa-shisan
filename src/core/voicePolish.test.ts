@@ -10,7 +10,13 @@ describe('transcript polishing', () => {
     const controller = new AbortController();
     vi.mocked(promptOnDevice).mockResolvedValueOnce(source + '。');
     await expect(polishTranscript(source, controller.signal)).resolves.toBe(source + '。');
-    expect(promptOnDevice).toHaveBeenCalledWith(expect.stringContaining(JSON.stringify(source)), controller.signal, undefined, undefined, 480);
+    expect(promptOnDevice).toHaveBeenCalledWith(expect.stringContaining(JSON.stringify(source)), controller.signal, undefined, undefined, expect.any(Number));
+  });
+
+  it('retries if the device switches to a fallback model', async () => {
+    const source = 'After lunch I took the bus home.';
+    vi.mocked(promptOnDevice).mockRejectedValueOnce(new DOMException('Use CPU', 'GpuFallback')).mockResolvedValueOnce(source);
+    await expect(polishTranscript(source, new AbortController().signal)).resolves.toBe(source);
   });
 
   it('rejects over-shortened or repetitive text', async () => {
