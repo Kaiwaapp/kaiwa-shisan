@@ -93,7 +93,7 @@ export default function VoiceImportScreen({ embedded = false }: { embedded?: boo
             onChange={(event) => { void add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
           <p className="muted small">{t('ボイスメモは「共有」から「ファイルに保存」して、ここで選びます。1件10分・40MBまでです。')}</p>
           {error && <p className="ai-msg error" role="alert">{error}</p>}
-          <p className="muted small">{t('初回は文字起こしモデルを約80MBダウンロードします。音声は端末内で処理します。')}</p>
+          {external === 'device' && <p className="muted small">{t('初回は文字起こしモデルを約80MBダウンロードします。音声は端末内で処理します。')}</p>}
         </section>
         <section className="panel form">
           <h2>{t('読み込んだ録音')}</h2>
