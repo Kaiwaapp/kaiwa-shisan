@@ -1,4 +1,4 @@
-export const voiceFileAccept = 'audio/*,.m4a,.mp3,.wav,.aac,.caf,.ogg,.opus,.flac,.webm';
+export const voiceFileAccept = 'audio/*,.m4a,.mp3,.wav,.aac,.caf,.ogg,.opus,.flac';
 
 const ascii = (bytes: Uint8Array, offset: number, length: number) =>
   String.fromCharCode(...bytes.subarray(offset, offset + length));

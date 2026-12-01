@@ -1,0 +1,27 @@
+import { describe, expect, it, vi } from 'vitest';
+import { polishTranscript, transcriptChunks } from './voicePolish';
+import { promptOnDevice } from './deviceReplies';
+
+vi.mock('./deviceReplies', () => ({ promptOnDevice: vi.fn() }));
+
+describe('transcript polishing', () => {
+  it('keeps the original language and passes the transcript as data', async () => {
+    const source = '明日は駅前で待ち合わせします';
+    const controller = new AbortController();
+    vi.mocked(promptOnDevice).mockResolvedValueOnce(source + '。');
+    await expect(polishTranscript(source, controller.signal)).resolves.toBe(source + '。');
+    expect(promptOnDevice).toHaveBeenCalledWith(expect.stringContaining(JSON.stringify(source)), controller.signal, undefined, undefined, 480);
+  });
+
+  it('rejects over-shortened or repetitive text', async () => {
+    vi.mocked(promptOnDevice).mockResolvedValueOnce('short').mockResolvedValueOnce('repeated words '.repeat(8));
+    const source = 'This recording contains several sentences, each with details that should be preserved.';
+    await expect(polishTranscript(source, new AbortController().signal)).rejects.toThrow();
+    await expect(polishTranscript(source, new AbortController().signal)).rejects.toThrow();
+  });
+
+  it('breaks long input at a nearby sentence boundary without losing characters', () => {
+    const source = 'a'.repeat(260) + '.' + 'b'.repeat(300);
+    expect(transcriptChunks(source)).toEqual(['a'.repeat(260) + '.', 'b'.repeat(300)]);
+  });
+});

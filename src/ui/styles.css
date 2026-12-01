@@ -864,3 +864,9 @@ html.kb-open .ad-banner { display: none; }
   :root:not([data-theme="light"]) .chip.relation.on { color: #261932; background: #dec3fa; }
 }
 .row-item .name .chip.relation { margin-inline-start: 6px; vertical-align: 1px; }
+
+.entry-image-add { width: fit-content; min-height: 32px; }
+
+.thread-index .row-item { width: 100%; text-align: start; }
+
+.bulk-tag-choices { max-height: 12rem; overflow: auto; }

@@ -16,6 +16,8 @@ export interface VoiceJob {
   language?: VoiceLanguage;
   audio?: Blob;
   transcript?: string;
+  polishedTranscript?: string;
+  polishFailed?: boolean;
   failure?: VoiceFailure;
 }
 

@@ -13,6 +13,8 @@ export const voiceFailures: Record<VoiceFailure, string> = {
 };
 
 export function voiceStatus(progress: VoicePhase) {
+  if (progress.phase === 'polishing') return progress.percent !== undefined && progress.percent < 100
+    ? t('文章を整えるAIを準備中（{n}%）', { n: progress.percent }) : t('文字起こしを整えています…');
   return progress.phase === 'model' && progress.percent !== undefined
     ? t('文字起こしモデルを取得中（{n}%）', { n: progress.percent })
     : t(progress.phase === 'model' ? '文字起こしモデルを準備中…' : progress.phase === 'decoding' ? '音声を読み込み中…' : '文字起こし中…');

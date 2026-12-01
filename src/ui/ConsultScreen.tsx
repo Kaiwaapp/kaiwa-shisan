@@ -16,6 +16,8 @@ import { copyText, toastError } from './interact';
 import { LocalTopicSearch } from './LocalTopicSearch';
 import { AI_TOOLS, type AiTool } from './aiTools';
 import { Icon } from './icons';
+import { BulkTags } from './BulkTags';
+import { EntryVoiceInput } from './EntryVoiceInput';
 import { ChoiceField } from './ChoiceField';
 import { ConsultChoices } from './ConsultChoices';
 import { PracticePanel } from './PracticeScreen';
@@ -43,7 +45,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   chatTool: ReactNode;
 }) {
   const data = useData();
-  const { copy } = useFeatures();
+  const { copy, voiceInput } = useFeatures();
   const [ai] = useAiSettings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -145,6 +147,8 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
           void generate(provider === 'device');
         }} />
     </label>
+    {voiceInput && !busy && <EntryVoiceInput insertLabel={t('相談の入力欄に追加')} onInsert={(transcript) =>
+      changeConversation([conversation, transcript].filter(Boolean).join('\n').slice(0, 4000))} />}
     <div className="consult-actions">
       <button className="link small-link" type="button" disabled={busy} onClick={() => void pasteConversation(isReply ? replyInput.current : searchInput.current)}>{t('コピーした文章を貼り付け')}</button>
       {isReply && canGenerate && <span className="muted small consult-keyboard-hint">{t('⌘ / Ctrl + Enterで返信案を作る')}</span>}
@@ -236,6 +240,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
         }} />
     </div>,
     practice: <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />,
+    tags: <BulkTags aiProvider={aiProvider} />,
     voice: voiceTool,
     chat: chatTool,
   };

@@ -1,3 +1,5 @@
+import { autoPolishVoice, polishTranscript } from '../core/voicePolish';
+import { VoicePolishControls, VoicePolishSetting } from './VoicePolishControls';
 import { useEffect, useRef, useState } from 'react';
 import { transcribeRecording, VoiceError, voiceMaxSeconds, type VoicePhase } from '../core/voiceQueue';
 import type { VoiceLanguage } from '../core/voiceTypes';
@@ -9,14 +11,17 @@ import { voiceFailures, voiceStatus } from './voiceMessages';
 
 type RecordingSession = { stream: MediaStream; recorder: MediaRecorder; timer: ReturnType<typeof setTimeout> };
 
-export function EntryVoiceInput({ onInsert }: { onInsert: (text: string) => void }) {
+export function EntryVoiceInput({ onInsert, insertLabel = t('本文に追加する') }: { onInsert: (text: string) => void; insertLabel?: string }) {
   const [opened, setOpened] = useState(false);
   const [language, setLanguage] = usePref<VoiceLanguage>('voice:language', currentLang());
   const [waiting, setWaiting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [audio, setAudio] = useState<Blob>();
   const [progress, setProgress] = useState<VoicePhase>();
+  const [original, setOriginal] = useState('');
   const [text, setText] = useState('');
+  const [polishing, setPolishing] = useState(false);
+  const [polishFailed, setPolishFailed] = useState(false);
   const [error, setError] = useState('');
   const session = useRef<RecordingSession | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -41,9 +46,22 @@ export function EntryVoiceInput({ onInsert }: { onInsert: (text: string) => void
     const pending = new AbortController();
     request.current = pending;
     setError('');
+    setPolishFailed(false);
     try {
       const result = await transcribeRecording(blob, language, setProgress, pending.signal);
-      if (!pending.signal.aborted) setText(result);
+      pending.signal.throwIfAborted();
+      setOriginal(result);
+      setText(result);
+      if (autoPolishVoice()) {
+        setProgress({ phase: 'polishing' });
+        try {
+          const polishSignal = AbortSignal.any([pending.signal, AbortSignal.timeout(8 * 60_000)]);
+          const polished = await polishTranscript(result, polishSignal, (percent) => setProgress({ phase: 'polishing', percent }));
+          if (!pending.signal.aborted) setText(polished);
+        } catch {
+          if (!pending.signal.aborted) setPolishFailed(true);
+        }
+      }
     }
     catch (reason) {
       if (!pending.signal.aborted) setError(t(voiceFailures[reason instanceof VoiceError ? reason.failure : 'recognition']));
@@ -60,7 +78,10 @@ export function EntryVoiceInput({ onInsert }: { onInsert: (text: string) => void
     const check = ++permission.current;
     setWaiting(true);
     setAudio(undefined);
+    setOriginal('');
     setText('');
+    setPolishFailed(false);
+    setPolishing(false);
     setError('');
     let stream: MediaStream | undefined;
     try {
@@ -114,7 +135,10 @@ export function EntryVoiceInput({ onInsert }: { onInsert: (text: string) => void
     setWaiting(false);
     setRecording(false);
     setProgress(undefined);
+    setOriginal('');
     setText('');
+    setPolishFailed(false);
+    setPolishing(false);
     setAudio(undefined);
     setError('');
     setOpened(false);
@@ -132,7 +156,8 @@ export function EntryVoiceInput({ onInsert }: { onInsert: (text: string) => void
     {supported ? <>
       <ChoiceField label={t('録音の言語')} value={language} onChange={setLanguage} disabled={recording || !!progress || waiting}
         options={[{ value: 'ja', label: t('日本語') }, { value: 'en', label: t('英語') }, { value: 'auto', label: t('自動判定') }]} />
-      {!text && (
+      {!original && <VoicePolishSetting disabled={recording || !!progress || waiting} />}
+      {!original && (
         <button className="btn small primary" type="button" disabled={waiting || !!progress}
           onClick={recording ? () => {
             const active = session.current?.recorder;
@@ -146,10 +171,13 @@ export function EntryVoiceInput({ onInsert }: { onInsert: (text: string) => void
       {progress && <p className="muted small" role="status">{voiceStatus(progress)}</p>}
       {error && <p className="ai-msg error" role="alert">{error}</p>}
       {audio && error && !progress && <button className="link small-link" type="button" onClick={() => void run(audio)}>{t('この録音をもう一度文字起こし')}</button>}
-      {text && <>
-        <label className="field">{t('文字起こし結果')}<textarea className="textarea" rows={3} value={text} onChange={(event) => setText(event.target.value)} /></label>
-        <button className="btn small primary" type="button" disabled={!text.trim()}
-          onClick={() => { onInsert(text.trim()); close(); }}>{t('本文に追加する')}</button>
+      {original && <>
+        <label className="field">{t('文字起こし結果')}<textarea className="textarea" rows={3} value={text} disabled={polishing || !!progress} onChange={(event) => setText(event.target.value)} /></label>
+        <VoicePolishControls original={original} text={text} disabled={!!progress} onBusy={setPolishing}
+          onChange={(value) => { setText(value); setPolishFailed(false); }} />
+        {polishFailed && <p className="muted small" role="status">{t('自動で整えられなかったため、原文を表示しています。')}</p>}
+        <button className="btn small primary" type="button" disabled={polishing || !!progress || !text.trim()}
+          onClick={() => { onInsert(text.trim()); close(); }}>{insertLabel}</button>
       </>}
     </> : <p className="muted small">{t('このブラウザではマイク録音を使えません。')}</p>}
   </section>;

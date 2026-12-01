@@ -88,6 +88,47 @@ export function EntryThread({ entries, people, id, previousId, previousReply, dr
   );
 }
 
+export function ThreadListScreen() {
+  const { entries } = useData();
+  const threads = useMemo(() => {
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+    const groups = new Map<ID, { root: Entry; recent: Entry; count: number }>();
+    const roots = new Map<ID, Entry>();
+    for (const entry of entries) {
+      let root = entry;
+      const visited = new Set<ID>();
+      while (root.previousEntryId && !visited.has(root.id)) {
+        const parent = byId.get(root.previousEntryId);
+        if (!parent) break;
+        visited.add(root.id);
+        root = roots.get(parent.id) ?? parent;
+      }
+      visited.forEach((id) => roots.set(id, root));
+      const group = groups.get(root.id);
+      if (!group) groups.set(root.id, { root, recent: entry, count: 1 });
+      else {
+        group.count += 1;
+        if (entry.talkedOn > group.recent.talkedOn ||
+          (entry.talkedOn === group.recent.talkedOn && entry.createdAt > group.recent.createdAt)) group.recent = entry;
+      }
+    }
+    return [...groups.values()].filter(({ count }) => count > 1)
+      .sort((a, b) => b.recent.talkedOn.localeCompare(a.recent.talkedOn) || b.recent.createdAt - a.recent.createdAt);
+  }, [entries]);
+  return <div className="screen">
+    <Header title={t('スレッド一覧')} left={<button className="link" type="button" onClick={() => back('/')}>{t('‹ 戻る')}</button>} />
+    {threads.length ? <ul className="rows thread-index">
+      {threads.map(({ root, recent, count }) => <li key={root.id}>
+        <button className="row-item" type="button" onClick={() => go('/thread/' + encodeURIComponent(recent.id))}>
+          <span className="name">{entryLabel(root)}</span>
+          <span className="sub">{t('{n}件', { n: count })} · {formatDate(recent.talkedOn)}</span>
+          <span className="chev" aria-hidden="true">›</span>
+        </button>
+      </li>)}
+    </ul> : <p className="empty">{t('つながっている話題はまだありません。')}</p>}
+  </div>;
+}
+
 export function ThreadScreen({ id }: { id: ID }) {
   const { entries, people } = useData();
   const thread = useMemo(() => conversationThread(entries, id), [entries, id]);

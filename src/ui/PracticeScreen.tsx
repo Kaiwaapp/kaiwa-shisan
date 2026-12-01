@@ -8,6 +8,7 @@ import { useAiSettings } from './AiTools';
 import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { Header, PICK_PAGE, PickerSearch, PickRow } from './components';
 import { back, go, useData, usePref, useStore } from './hooks';
+import { EntryVoiceInput } from './EntryVoiceInput';
 import { ChoiceField } from './ChoiceField';
 import './practice.css';
 
@@ -44,6 +45,8 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const recentMessage = useRef<HTMLLIElement>(null);
+  useEffect(() => { recentMessage.current?.scrollIntoView({ block: 'nearest' }); }, [lines.length]);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const topic = entries.find(({ id }) => id === topicId);
@@ -56,6 +59,7 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
     if (!ready || !topic || request.current || finished || (lines.length > 0 && !text)) return;
     const next = lines.length ? [...lines, { role: 'user' as const, content: text }] : [];
     const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(new DOMException('AI timed out', 'TimeoutError')), 8 * 60_000);
     request.current = controller;
     setBusy(true);
     setDownload(undefined);
@@ -71,10 +75,11 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
       setAnswer('');
       if (rounds + Number(lines.length > 0) >= ROUNDS) setFinished(true);
     } catch (err) {
-      if (!controller.signal.aborted) setError(model.kind === 'device' ? deviceReplyError(err) : aiErrorMessage(err));
+      if (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError') setError(model.kind === 'device' ? deviceReplyError(err) : aiErrorMessage(err));
     } finally {
+      clearTimeout(timeout);
       request.current = null;
-      if (!controller.signal.aborted) setBusy(false);
+      if (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError') setBusy(false);
     }
   };
 
@@ -137,11 +142,12 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
         </> : <>
           <h2>{topic ? entryLabel(topic) : t('元の話題が見つかりません。')}</h2>
           <p className="muted small">{t('{done}/{total}往復', { done: rounds, total: ROUNDS })}</p>
-          <ol className="practice-lines">
+          <ol className="thread-timeline" aria-label={t('会話練習')}>
             {lines.map((line, index) => (
-              <li key={index} className={line.role === 'user' ? 'mine' : undefined}>
-                <span className="muted small">{line.role === 'user' ? t('自分') : t('AIの相手役')}</span>
-                <p>{line.content}</p>
+              <li key={index} ref={index === lines.length - 1 ? recentMessage : undefined}
+                className={line.role === 'user' ? 'thread-message own' : 'thread-message'}>
+                <span className="thread-speaker">{line.role === 'user' ? t('自分') : t('AIの相手役')}</span>
+                <div className="thread-bubble"><p>{line.content}</p></div>
                 {finished && line.role === 'user' && <button className="link small-link" type="button" disabled={saving}
                   onClick={() => { setNote(line.content); setSaved(false); }}>{t('この発言をメモに使う')}</button>}
               </li>
@@ -153,6 +159,8 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
               <textarea className="textarea practice-text" rows={3} maxLength={1000} value={answer} disabled={busy}
                 onChange={(e) => setAnswer(e.target.value)} />
             </label>
+            {!busy && <EntryVoiceInput insertLabel={t('返事の入力欄に追加')} onInsert={(transcript) =>
+              setAnswer((value) => [value, transcript].filter(Boolean).join('\n').slice(0, 1000))} />}
             <div className="practice-actions">
               <button className="btn small primary" type="submit" disabled={busy || !answer.trim() || !ready || !topic}>{t('返事を送る')}</button>
               <button className="link small-link" type="button" disabled={busy || !rounds} onClick={() => { setFinished(true); setError(''); }}>{t('練習を終える')}</button>

@@ -1,4 +1,4 @@
-import type { AppData, Entry, EntryImage, Folder, Group, Person, ScheduleEvent, Todo, Topic, ID } from './types';
+import type { AppData, Entry, EntryImage, Folder, Group, Person, ScheduleEvent, Todo, Topic, ID, TagSource } from './types';
 
 import type { VoiceJob } from './voiceTypes';
 
@@ -17,6 +17,7 @@ export interface Repository {
   deletePerson(id: ID): Promise<void>;
   putTopic(t: Topic): Promise<void>;
   deleteTopic(id: ID): Promise<void>;
+  addEntryTags(tags: ReadonlyMap<ID, readonly ID[]>, source: TagSource): Promise<Entry[]>;
   putEntry(e: Entry): Promise<void>;
   putFolder(f: Folder): Promise<void>;
   deleteFolder(id: ID): Promise<void>;

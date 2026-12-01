@@ -61,15 +61,15 @@ export function deviceReplyError(error: unknown) {
   }
 }
 
-export async function promptOnDevice(text: string, signal: AbortSignal, constraint?: object, onProgress?: (value: number) => void): Promise<string> {
+export async function promptOnDevice(text: string, signal: AbortSignal, constraint?: object, onProgress?: (value: number) => void, textMaxTokens?: number): Promise<string> {
   const model = browserModel();
   const config = model && await availableOptions(model);
   signal.throwIfAborted();
   if (!model || !config) {
     const engine = await downloadedEngine();
     if (!engine) throw new DOMException('On-device model unavailable', 'NotSupportedError');
-    const prompt = constraint ? localStructuredPrompt(text) : text + '\n一言だけで返します。';
-    const raw = await generateWithDownload({ text: prompt, engine, maxTokens: constraint ? 350 : 96 }, signal, onProgress);
+    const prompt = constraint ? localStructuredPrompt(text) : textMaxTokens ? text : text + '\n一言だけで返します。';
+    const raw = await generateWithDownload({ text: prompt, engine, maxTokens: constraint ? 350 : (textMaxTokens ?? 96) }, signal, onProgress);
     return constraint ? completeLocalReplies(raw) : raw;
   }
   let session: Awaited<ReturnType<BrowserLanguageModel['create']>>;

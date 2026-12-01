@@ -1,3 +1,4 @@
+import { autoPolishVoice, polishTranscript } from './voicePolish';
 import { currentLang } from '../i18n';
 import type { Store } from './store';
 import { latestVoiceRun, parseVoiceSchedule, voiceScheduleKey, type VoiceFailure, type VoiceLanguage, type VoiceRequest, type VoiceResult, type VoiceSchedule } from './voiceTypes';
@@ -22,7 +23,7 @@ export function saveVoiceSchedule(settings: VoiceSchedule) {
   dispatchEvent(new Event(voiceScheduleEvent));
 }
 
-export type VoicePhase = { phase: 'decoding' | 'model' | 'transcribing'; percent?: number };
+export type VoicePhase = { phase: 'decoding' | 'model' | 'transcribing' | 'polishing'; percent?: number };
 type VoiceProgress = VoicePhase & { id: string };
 let progress: VoiceProgress | null = null;
 let running = false;
@@ -124,6 +125,7 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
     let worker: Worker | undefined;
     try {
       const settings = voiceSchedule();
+      const polishAutomatically = autoPolishVoice();
       if (automatic && (!settings.enabled || document.hidden)) return false;
       const due = automatic ? latestVoiceRun(new Date(), settings.time) : Infinity;
       const jobs = (await store.listVoiceJobs()).filter(({ id, audio, failure, addedAt }) => audio && (retryId ? id === retryId : !failure && addedAt <= due))
@@ -136,7 +138,16 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
           const language = preferredLanguage ?? job.language ?? currentLang();
           const transcript = await transcribe(worker, { samples, language }, (phase) => setProgress({ id: job.id, ...phase }));
           const draft = { ...job, language, transcript, audio: undefined, failure: undefined };
-          if (await store.updateVoiceJob(draft) && automatic && voiceSchedule().autoSave) {
+          if (!await store.updateVoiceJob(draft)) continue;
+          if (polishAutomatically) {
+            setProgress({ id: job.id, phase: 'polishing' });
+            let polishedTranscript: string | undefined;
+            try {
+              polishedTranscript = await polishTranscript(transcript, AbortSignal.timeout(workerTimeout),
+                (percent) => setProgress({ id: job.id, phase: 'polishing', percent }));
+            } catch { /* The original remains available for review or another attempt. */ }
+            await store.updateVoiceJob({ ...draft, polishedTranscript, polishFailed: !polishedTranscript }).catch(() => {});
+          } else if (automatic && voiceSchedule().autoSave) {
             try { await store.saveVoiceDraft(draft); }
             catch { await store.updateVoiceJob({ ...draft, failure: 'save' }); }
           }

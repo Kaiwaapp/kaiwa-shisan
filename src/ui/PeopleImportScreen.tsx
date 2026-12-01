@@ -21,7 +21,7 @@ function uniqueNames(names: string[]) {
 export default function PeopleImportScreen() {
   const store = useStore();
   const { people } = useData();
-  const [source, setSource] = useState<'line' | 'names'>('line');
+  const [source, setSource] = useState<'line' | 'names'>('names');
   const [lineNames, setLineNames] = useState<string[]>([]);
   const [namesInput, setNamesInput] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -65,7 +65,7 @@ export default function PeopleImportScreen() {
     <Header title={t('相手の取り込み')} left={<button className="link" onClick={() => back('/import')}>{t('‹ 戻る')}</button>} />
     <div className="form">
       <SegmentedControl wide label={t('取り込み元')} value={source} disabled={busy}
-        items={[{ value: 'line', label: t('LINEのトーク履歴') }, { value: 'names', label: t('名前の一覧') }]}
+        items={[{ value: 'line', label: t('LINEのトーク履歴') }, { value: 'names', label: t('LINEの友だち・名前の一覧') }]}
         onChange={(next) => { setSource(next); setSelected([]); setError(''); }} />
       <section className="panel form">
         {source === 'line' ? <>
@@ -76,16 +76,32 @@ export default function PeopleImportScreen() {
             <input type="file" accept=".txt,text/plain" multiple disabled={busy}
               onChange={(event) => { void read(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
           </label>
-        </> : <label className="field">
+        </> : <>
+          <details className="howto">
+            <summary className="link">{t('LINEの友だちを一括で登録する手順')}</summary>
+            <ol className="import-steps">
+              <li>{t('LINEのホームから友だち一覧を開き、登録したい名前を控えます。')}</li>
+              <li>{t('複数人の名前は1行ずつ下に貼り付けます。1人だけ登録する場合は、その人の表示名だけ入力します。')}</li>
+              <li>{t('候補を確認して、登録する人にチェックを付けて保存します。')}</li>
+            </ol>
+          </details>
+          <label className="field">
           {t('名前を改行か読点で区切って貼り付け')}
           <textarea className="textarea" rows={5} disabled={busy} value={namesInput} onChange={(event) => {
             setNamesInput(event.target.value);
             setSelected([]);
           }} />
-        </label>}
+          </label>
+        </>}
         {names.length > 0 && <fieldset className="choice-field">
           <legend>{t('登録する相手を選ぶ')}</legend>
           <p className="muted small">{t('自分の名前があれば、チェックを付けずに進めてください。')}</p>
+          <div className="consult-actions">
+            <button className="link small-link" type="button" disabled={busy} onClick={() =>
+              setSelected(names.filter(([key]) => !existing.has(key)).map(([key]) => key))}>{t('未登録の人をすべて選ぶ')}</button>
+            {selected.length > 0 && <button className="link small-link" type="button" disabled={busy}
+              onClick={() => setSelected([])}>{t('選択を解除')}</button>}
+          </div>
           <div className="choice-options">
             {names.map(([key, name]) => <label className="choice-option" key={key}>
               <input type="checkbox" disabled={busy || existing.has(key)} checked={existing.has(key) || selected.includes(key)}
