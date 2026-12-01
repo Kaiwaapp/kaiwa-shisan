@@ -38,8 +38,9 @@ function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
 }
 
 
-export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread, openOcr, initialOcr }: {
+export function EntryEditor({ id, afterSave, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread, openOcr, initialOcr }: {
   id?: ID;
+  afterSave?: boolean;
   initialPerson?: ID;
   initialReply?: ImportDraft;
   initialPrevious?: ID;
@@ -326,12 +327,6 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             {feat.copy && text.trim() && <button type="button" className="link small-link copy-line" onClick={(e) => copyText(text, e.currentTarget)}>{t('⧉ 本文をコピー')}</button>}
           </div>
         )}
-        <EntryThread openInitially={!!initialPrevious} entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
-          draft={{ title, text, speaker: speaker ?? undefined, talkedOn }}
-          onPrevious={(previous) => {
-            if (previous !== previousId) setPreviousReply('');
-            setPreviousId(previous);
-          }} onReply={setPreviousReply} onNavigate={navigateThread} />
         <section className="field">
           <label>{t('話した相手')}</label>
           <ComboPicker
@@ -376,12 +371,6 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
           : <button type="button" className="link small-link memo-add" onClick={() => setMemoOpen(true)}>{t('＋ メモを書く')}</button>)}
         {showMemo && feat.copy && memoOpen && memo.trim() && (
           <button type="button" className="link small-link copy-line" onClick={(e) => copyText(memo, e.currentTarget)}>{t('⧉ メモをコピー')}</button>
-        )}
-        {existing && feat.consultTab && (
-          <button type="button" className="link small-link"
-            onClick={() => navigateThread('/practice/' + encodeURIComponent(existing.id) + '?from=editor')}>
-            {t('この話題で練習する')}
-          </button>
         )}
         <details className="entry-details" open={recordDetailsOpen} onToggle={(e) => setRecordDetailsOpen(e.currentTarget.open)}>
           <summary>{t('記録の詳細')} <span className="muted small">{t('話した人：{name}', { name: speakerName })}</span></summary>
@@ -444,6 +433,18 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             )}
           </div>
         </details>}
+        <EntryThread openInitially={!!initialPrevious} entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
+          draft={{ title, text, speaker: speaker ?? undefined, talkedOn }}
+          onPrevious={(previous) => {
+            if (previous !== previousId) setPreviousReply('');
+            setPreviousId(previous);
+          }} onReply={setPreviousReply} onNavigate={navigateThread} />
+        {afterSave && existing && !dirty && feat.consultTab && (
+          <button type="button" className="link small-link"
+            onClick={() => navigateThread('/practice/' + encodeURIComponent(existing.id) + '?from=editor')}>
+            {t('この話題で練習する')}
+          </button>
+        )}
       </div>
       {asking && (
         <Sheet title={t('保存されていません')} onClose={() => setAsking(false)} cancelLabel={t('編集を続ける')}>
