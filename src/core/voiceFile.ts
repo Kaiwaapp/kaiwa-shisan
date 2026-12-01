@@ -8,8 +8,7 @@ async function* boxes(file: Blob, start: number, end: number) {
     const bytes = await file.slice(offset, Math.min(offset + 16, end)).arrayBuffer();
     const view = new DataView(bytes);
     const size = view.getUint32(0);
-    if (/^(image|video|text)\//i.test(file.type)) return false;
-  const header = size === 1 ? 16 : 8;
+    const header = size === 1 ? 16 : 8;
     if (view.byteLength < header) return;
     const next = size === 0 ? end : offset + (size === 1 ? Number(view.getBigUint64(8)) : size);
     if (!Number.isSafeInteger(next) || next < offset + header || next > end) return;

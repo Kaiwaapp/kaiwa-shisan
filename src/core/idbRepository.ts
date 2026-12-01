@@ -1,8 +1,21 @@
 import { entryHasPerson, type ID, type TagSource } from './types';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { appleWebKit } from './appleWebkit';
 import type { VoiceJob } from './voiceTypes';
 import type { Repository } from './repository';
 import type { AppData, Entry, EntryImage, Folder, Group, Person, ScheduleEvent, Todo, Topic } from './types';
+
+type StoredVoiceJob = Omit<VoiceJob, 'audio'> & {
+  audio?: Blob | { bytes: ArrayBuffer; type: string; name?: string; lastModified?: number };
+};
+
+async function storeVoiceAudio(job: VoiceJob): Promise<StoredVoiceJob> {
+  const { audio } = job;
+  if (!audio || typeof navigator === 'undefined' || !appleWebKit(navigator.userAgent)) return job;
+  // Store the bytes directly because WebKit can fail to persist file-picker blobs.
+  const file = audio instanceof File ? { name: audio.name, lastModified: audio.lastModified } : {};
+  return { ...job, audio: { bytes: await audio.arrayBuffer(), type: audio.type, ...file } };
+}
 
 interface Schema extends DBSchema {
   people: { key: string; value: Person };
@@ -14,7 +27,7 @@ interface Schema extends DBSchema {
   todos: { key: string; value: Todo };
   /** 添付画像。loadAll では読まない(一覧の読み込みを重くしないため) */
   images: { key: string; value: EntryImage };
-  voiceJobs: { key: string; value: VoiceJob };
+  voiceJobs: { key: string; value: StoredVoiceJob };
 }
 
 const STORES = ['people', 'topics', 'entries', 'folders', 'groups', 'events', 'todos'] as const;
@@ -199,20 +212,30 @@ export class IdbRepository implements Repository {
   async deleteImage(id: string) { await this.run((db) => db.delete('images', id)); }
   imageIds() { return this.run((db) => db.getAllKeys('images')); }
 
-  listVoiceJobs() { return this.run((db) => db.getAll('voiceJobs')); }
+  async listVoiceJobs(): Promise<VoiceJob[]> {
+    const jobs = await this.run((db) => db.getAll('voiceJobs'));
+    return jobs.map(({ audio, ...job }) => ({
+      ...job,
+      audio: !audio || audio instanceof Blob ? audio : audio.name
+        ? new File([audio.bytes], audio.name, { type: audio.type, lastModified: audio.lastModified })
+        : new Blob([audio.bytes], { type: audio.type }),
+    }));
+  }
 
-  addVoiceJobs(jobs: VoiceJob[]) {
+  async addVoiceJobs(jobs: VoiceJob[]) {
+    const records = await Promise.all(jobs.map(storeVoiceAudio));
     return this.write(async (db) => {
       const tx = db.transaction('voiceJobs', 'readwrite');
-      await Promise.all([...jobs.map((job) => tx.store.put(job)), tx.done]);
+      await Promise.all([...records.map((job) => tx.store.put(job)), tx.done]);
     });
   }
 
-  updateVoiceJob(job: VoiceJob) {
+  async updateVoiceJob(job: VoiceJob) {
+    const record = await storeVoiceAudio(job);
     return this.write(async (db) => {
       const tx = db.transaction('voiceJobs', 'readwrite');
       const exists = !!await tx.store.getKey(job.id);
-      if (exists) await tx.store.put(job);
+      if (exists) await tx.store.put(record);
       await tx.done;
       return exists;
     });

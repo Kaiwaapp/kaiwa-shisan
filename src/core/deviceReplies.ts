@@ -68,8 +68,10 @@ export async function promptOnDevice(text: string, signal: AbortSignal, constrai
   if (!model || !config) {
     const engine = await downloadedEngine();
     if (!engine) throw new DOMException('On-device model unavailable', 'NotSupportedError');
-    const prompt = constraint ? localStructuredPrompt(text) : textMaxTokens ? text : text + '\n一言だけで返します。';
-    const raw = await generateWithDownload({ text: prompt, engine, maxTokens: constraint ? 350 : (textMaxTokens ?? 96) }, signal, onProgress);
+    const reply = constraint ? localStructuredPrompt(text) : undefined;
+    const prompt = reply?.text ?? (textMaxTokens ? text : text + '\n一言だけで返します。');
+    const maxTokens = reply ? (engine === 'wasm' ? reply.maxTokens : 350) : (textMaxTokens ?? 96);
+    const raw = await generateWithDownload({ text: prompt, engine, maxTokens }, signal, onProgress);
     return constraint ? completeLocalReplies(raw) : raw;
   }
   let session: Awaited<ReturnType<BrowserLanguageModel['create']>>;
@@ -114,12 +116,13 @@ export async function promptOnDeviceWithFallback(text: string, signal: AbortSign
 
 function localStructuredPrompt(text: string) {
   const newLine = text.indexOf('\n');
-  const count = /返信案を([135])件/.exec(text.slice(0, newLine))?.[1] ?? '3';
+  const count = Number(/返信案を([135])件/.exec(text.slice(0, newLine))?.[1] ?? 3);
   const memo = text.includes('memoには使う場面') ? '最後に「メモ:」で使う場面を一言添えてください。' : '';
-  return `会話にそのまま送れる短い返信を、言い方を変えて${count}件作ってください。同じ言語で答えてください。\n`
+  const prompt = `会話にそのまま送れる短い返信を、言い方を変えて${count}件作ってください。同じ言語で答えてください。\n`
     + text.slice(newLine + 1)
     + '\n返答は番号付きのリストで、１行に１件です。解説や見出しは不要です。'
     + memo + '当てはまるタグがあれば最後に「タグ:」で挙げてください。';
+  return { text: prompt, maxTokens: count * 44 + 24 };
 }
 
 function completeLocalReplies(raw: string) {
