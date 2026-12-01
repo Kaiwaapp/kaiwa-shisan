@@ -199,11 +199,12 @@ export async function draftConsultReply(
   return text;
 }
 
-export async function completeClaudeText(apiKey: string, prompt: string, signal: AbortSignal, maxTokens: number) {
+export async function completeClaudeText(apiKey: string, prompt: string, signal: AbortSignal, maxTokens: number, requireComplete = false) {
   const message = await (await client(apiKey)).messages.create({
     model: AI_MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }],
   }, { signal });
   record(message.usage);
+  if (requireComplete && message.stop_reason === 'max_tokens') throw new Error(t('補正案が途中で切れました。短い文章に分けてお試しください。'));
   return textOf(message);
 }
 

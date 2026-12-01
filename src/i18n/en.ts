@@ -4,6 +4,17 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  "文脈から文字起こしを補正": "Correct transcript from context",
+  "現在の文字起こしをClaudeに送り、文脈から聞き間違いを推定した補正案を作ります。": "Send the current transcript to Claude to draft corrections for likely recognition errors.",
+  "補正案を作る": "Draft corrections",
+  "文章が長すぎます。短い文章に分けてお試しください。": "The text is too long. Try a shorter section.",
+  "補正前の文章": "Text before correction",
+  "補正案": "Suggested corrections",
+  "補正案を破棄": "Discard suggestions",
+  "補正案を反映": "Apply suggestions",
+  "補正案を作成中…": "Drafting corrections\u2026",
+  "補正案が途中で切れました。短い文章に分けてお試しください。": "The correction was cut off. Try a shorter section.",
+
   "文章に変更はありませんでした。": "No changes were made to the text.",
   "文章を整えました。": "Text tidied up.",
   "Safariでは端末内AIによる返信案の作成が不安定です": "On-device reply generation can be unreliable in Safari.",
