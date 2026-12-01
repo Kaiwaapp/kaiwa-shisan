@@ -138,6 +138,7 @@ function Shell() {
         <EntryEditor
           key={path.join('/') + query.toString()}
           id={head === 'edit' ? sub : undefined}
+          afterSave={head === 'edit' && query.has('saved')}
           initialReply={head === 'new' && reply.current?.key === query.get('reply') ? reply.current?.draft : undefined}
           initialPerson={query.get('person') ?? undefined}
           initialTopic={query.get('topic') ?? undefined}
