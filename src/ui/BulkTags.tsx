@@ -6,7 +6,7 @@ import { normalize, searchEntries } from '../core/search';
 import { entryLabel, type ID } from '../core/types';
 import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
-import { AiProviderPicker, DeviceAiUnavailable, type useAiProvider } from './AiProvider';
+import { AiProviderPicker, DeviceAiUnavailable, DeviceAiVerificationNote, type useAiProvider } from './AiProvider';
 import { go, useData, useStore } from './hooks';
 
 export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiProvider> }) {
@@ -130,7 +130,7 @@ export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiPr
       </fieldset>
     </> : <p className="muted small">{t('まだ話題がありません')}</p>}
     {topics.length === 0 && <p className="muted small">{t('タグ候補を出すには、先にタグを登録してください。')}</p>}
-    {provider === 'device' && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
+    {provider === 'device' && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
     {provider === 'api' && (ready ? <p className="muted small">{t('選んだ話題の本文とメモをClaudeに送ります。')}</p> :
       <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>)}
 

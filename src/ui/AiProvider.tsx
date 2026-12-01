@@ -38,7 +38,7 @@ export function AiProviderPicker({ provider, choose, disabled }: {
 
 export function DeviceAiUnavailable({ recheck }: { recheck: () => void }) {
   return <>
-    <p className="muted small">{t('このブラウザでは端末内AIを利用できません。Chrome・Safari・Edgeの最新版でお試しください。')}</p>
+    <p className="muted small">{t('このブラウザでは端末内AIを利用できません。ブラウザの設定を確認するか、別のブラウザでお試しください。')}</p>
     <button className="link small-link" type="button" onClick={recheck}>{t('端末内AIを再確認')}</button>
   </>;
 }
@@ -49,4 +49,11 @@ export function DeviceAiInfo({ engine }: { engine?: DeviceEngine | null }) {
     ? 'ブラウザ内蔵AIを使います。初回はブラウザがモデルを準備します。'
     : engine === 'webgpu' ? '端末内のWebGPUで処理します。初回は生成モデルを約500MBダウンロードします。'
       : '端末内のCPUで処理します。初回は生成モデルを約520MBダウンロードします。')}</p>;
+}
+
+export function DeviceAiVerificationNote() {
+  const ua = navigator.userAgent;
+  if (!/iPhone|iPad|iPod|Android|Edg\/|Firefox\/|Safari\//i.test(ua)) return null;
+  if (/Chrome\//i.test(ua) && !/Android|Edg\//i.test(ua)) return null;
+  return <p className="muted small">{t('このブラウザ・端末での動作は未確認です。端末内AIの利用可否は利用時に判定します。')}</p>;
 }
