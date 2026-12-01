@@ -26,6 +26,7 @@ import { GroupBar, GroupToggles, groupHref, groupsOf } from './groups';
 import { RelationBadge, RelationBar, RelationPicker } from './RelationParts';
 import { EntryCalendar, PersonSchedule, PersonTodos } from './schedule';
 import { SegmentedControl } from './SegmentedControl';
+import { LinkExistingEntries } from './LinkExistingEntries';
 
 function ReplyImportShortcut() {
   const { replyShortcut, consultTab } = useFeatures();
@@ -586,6 +587,41 @@ function MergeBox({ kind, id, name }: { kind: 'person' | 'topic'; id: ID; name: 
   );
 }
 
+type DetailSaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+function useDetailSave(persist: () => Promise<boolean>) {
+  const [saveState, setSaveState] = useState<DetailSaveState>('idle');
+  const pending = useRef(false);
+  const save = async () => {
+    if (pending.current) return false;
+    pending.current = true;
+    setSaveState('saving');
+    try {
+      const saved = await persist();
+      setSaveState(saved ? 'saved' : 'error');
+      return saved;
+    } catch {
+      setSaveState('error');
+      return false;
+    } finally {
+      pending.current = false;
+    }
+  };
+  return { saveState, saving: saveState === 'saving', resetSave: () => setSaveState('idle'), save };
+}
+
+function DetailSaveButton({ state, dirty, valid, onSave }: { state: DetailSaveState; dirty: boolean; valid: boolean; onSave: () => void }) {
+  const saving = state === 'saving';
+  return <div className="detail-save">
+    <button className="btn primary block" type="button" disabled={!dirty || !valid || saving} onClick={onSave}>
+      {saving && <span className="detail-save-spinner" aria-hidden="true" />}
+      {t(saving ? '保存中…' : '保存')}
+    </button>
+    <p className="ai-msg" role="status">{state === 'saved' && !dirty ? t('保存しました') : ''}</p>
+    {state === 'error' && <p className="ai-msg error" role="alert">{t('変更を保存できませんでした。もう一度お試しください。')}</p>}
+  </div>;
+}
+
 // ---- 人の詳細: この人に話したこと ----
 export function PersonScreen({ id }: { id: ID }) {
   const data = useData();
@@ -607,32 +643,15 @@ export function PersonScreen({ id }: { id: ID }) {
   const [prel, setPrel] = useState(person?.relation);
   const pdirty = tab === 'settings' && !!person && (name !== person.name || reading !== (person.reading ?? '') || pfolder !== (person.folderId ?? null)
     || pgroups.join() !== (person.groupIds ?? []).join() || (feat.relations && prel !== person.relation));
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const pendingSave = useRef(false);
-  const saving = saveState === 'saving';
-  const savePerson = async () => {
-    if (!name.trim() || pendingSave.current) return false;
-    pendingSave.current = true;
-    setSaveState('saving');
+  const { saveState, saving, resetSave, save: savePerson } = useDetailSave(async () => {
     const next = { name: name.trim(), reading: reading.trim(), folderId: pfolder,
       groupIds: pgroups.filter((g) => data.groups.some((x) => x.id === g)), ...(feat.relations ? { relation: prel } : {}) };
-    try {
-      if (!await store.updatePerson(id, next)) {
-        setSaveState('error');
-        return false;
-      }
-      setName(next.name);
-      setReading(next.reading);
-      setPgroups(next.groupIds);
-      setSaveState('saved');
-      return true;
-    } catch {
-      setSaveState('error');
-      return false;
-    } finally {
-      pendingSave.current = false;
-    }
-  };
+    if (!name.trim() || !await store.updatePerson(id, next)) return false;
+    setName(next.name);
+    setReading(next.reading);
+    setPgroups(next.groupIds);
+    return true;
+  });
   const pguard = useDiscardGuard(!!pdirty, name.trim() ? savePerson : undefined);
 
   // グループに話した話題も、そのグループの人の話題として出す
@@ -656,7 +675,7 @@ export function PersonScreen({ id }: { id: ID }) {
         left={<button className="link" disabled={saving} onClick={() => confirmLeave(() => back('/people'))}>{t('‹ 人')}</button>}
         right={<FavToggle kind="person" id={id} on={!!person.favorite} className="in-header" />}
       />
-      <div className="person-detail-tabs">
+      <div className="detail-tabs person-detail-tabs">
         <SegmentedControl wide label={t('人の詳細の表示')} value={tab} disabled={saving}
           items={[{ value: 'profile', label: t(feat.profile ? 'プロフィール' : 'メモ') }, { value: 'entries', label: t('話題') },
             ...(feat.schedule ? [{ value: 'schedule' as const, label: t('予定') }] : []), { value: 'settings', label: t('設定') }]}
@@ -664,7 +683,7 @@ export function PersonScreen({ id }: { id: ID }) {
             if (next === tab) return;
             confirmLeave(() => {
               if (next === 'settings') {
-                setSaveState('idle');
+                resetSave();
                 setName(person.name);
                 setReading(person.reading ?? '');
                 setPfolder(person.folderId ?? null);
@@ -677,7 +696,7 @@ export function PersonScreen({ id }: { id: ID }) {
       </div>
       {pguard.sheet}
       {tab === 'settings' && (
-        <fieldset className="form detail-edit person-settings-form" disabled={saving} aria-label={t('設定')}>
+        <fieldset className="form detail-edit detail-settings-form" disabled={saving} aria-label={t('設定')}>
           <section className="field">
             <label>{t('名前')}</label>
             <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -698,14 +717,7 @@ export function PersonScreen({ id }: { id: ID }) {
             <label>{t('グループ（いくつでも）')}</label>
             <GroupToggles value={pgroups} onChange={setPgroups} />
           </section>}
-          <div className="person-save">
-            <button className="btn primary block" type="button" disabled={!name.trim() || !pdirty || saving} onClick={savePerson}>
-              {saving && <span className="person-save-spinner" aria-hidden="true" />}
-              {t(saving ? '保存中…' : '保存')}
-            </button>
-            <p className="ai-msg" role="status">{saveState === 'saved' && !pdirty ? t('保存しました') : ''}</p>
-            {saveState === 'error' && <p className="ai-msg error" role="alert">{t('変更を保存できませんでした。もう一度お試しください。')}</p>}
-          </div>
+          <DetailSaveButton state={saveState} dirty={pdirty} valid={!!name.trim()} onSave={savePerson} />
           <MergeBox kind="person" id={id} name={person.name} />
           <button className="btn danger block" onClick={async () => {
             if (!confirm(t('「{name}」を削除しますか？\n話題は残り、この人の紐づけだけ外れます。', { name: person.name }))) return;
@@ -730,6 +742,7 @@ export function PersonScreen({ id }: { id: ID }) {
         <PersonMemo id={id} memo={person.memo} />
       </>}
       {tab === 'entries' && <>
+        <LinkExistingEntries kind="person" id={id} />
         {mine.length > 3 && <SearchBox value={q} onChange={setQ} placeholder={t('{name}に話したことを検索', { name: person.name })} />}
         {mine.length > 1 && (
           <div className="toolbar">
@@ -765,17 +778,18 @@ export function TopicScreen({ id }: { id: ID }) {
   const feat = useFeatures();
   const topic = data.topics.find((t) => t.id === id);
   useEffect(() => { store.markViewed('topic', id); }, [store, id]);
-  const [tab, setTab] = useState<'entries' | 'calendar'>('entries');
+  const [tab, setTab] = useState<'entries' | 'calendar' | 'settings'>('entries');
   const [name, setName] = useState(topic?.name ?? '');
   const [reading, setReading] = useState(topic?.reading ?? '');
   const [tfolder, setTfolder] = useState<ID | null>(topic?.folderId ?? null);
-  const tdirty = !!topic && (name !== topic.name || reading !== (topic.reading ?? '') || tfolder !== (topic.folderId ?? null));
-  const saveTopic = async () => {
-    if (!name.trim()) return false;
-    await store.updateTopic(id, { name: name.trim(), reading: reading.trim(), folderId: tfolder });
-    setName(name.trim());
-    setReading(reading.trim());
-  };
+  const tdirty = tab === 'settings' && !!topic && (name !== topic.name || reading !== (topic.reading ?? '') || tfolder !== (topic.folderId ?? null));
+  const { saveState, saving, resetSave, save: saveTopic } = useDetailSave(async () => {
+    const next = { name: name.trim(), reading: reading.trim(), folderId: tfolder };
+    if (!next.name || !await store.updateTopic(id, next)) return false;
+    setName(next.name);
+    setReading(next.reading);
+    return true;
+  });
   const tguard = useDiscardGuard(tdirty, name.trim() ? saveTopic : undefined);
   const [sort, setSort] = usePref<EntrySort>('detailSort', 'newest');
   const [personFilter, setPersonFilter] = useState<ID | null>(null);
@@ -790,24 +804,32 @@ export function TopicScreen({ id }: { id: ID }) {
 
   if (!topic) return <Missing />;
   const choose = (next: typeof tab) => {
-    if (next !== tab) tguard.guard(() => setTab(next));
+    if (next === tab) return;
+    tguard.guard(() => {
+      if (next === 'settings') {
+        resetSave();
+        setName(topic.name);
+        setReading(topic.reading ?? '');
+        setTfolder(topic.folderId ?? null);
+      }
+      setTab(next);
+    });
   };
   return (
     <div className="screen">
       <Header
         title={`#${topic.name}`}
-        left={<button className="link" onClick={() => confirmLeave(() => back('/topics'))}>{t('‹ タグ')}</button>}
-        right={<span className="topic-header-actions">
-          <FavToggle kind="topic" id={id} on={!!topic.favorite} className="in-header" />
-          <button className="icon-btn" type="button" aria-label={t(tab === 'calendar' ? '話題一覧に戻る' : 'カレンダー')}
-            onClick={() => choose(tab === 'calendar' ? 'entries' : 'calendar')}><Icon name={tab === 'calendar' ? 'list' : 'schedule'} /></button>
-        </span>}
+        left={<button className="link" disabled={saving} onClick={() => confirmLeave(() => back('/topics'))}>{t('‹ タグ')}</button>}
+        right={<FavToggle kind="topic" id={id} on={!!topic.favorite} className="in-header" />}
       />
+      <div className="detail-tabs">
+        <SegmentedControl wide label={t('タグの詳細の表示')} value={tab} disabled={saving}
+          items={[{ value: 'entries', label: t('話題') }, { value: 'calendar', label: t('カレンダー') }, { value: 'settings', label: t('設定') }]}
+          onChange={choose} />
+      </div>
       {tguard.sheet}
-      {tab === 'entries' && (
-        <details className="entry-details">
-          <summary>{t('タグの情報')}{topic.reading && <span className="muted small">{topic.reading}</span>}</summary>
-          <section className="form detail-edit">
+      {tab === 'settings' && (
+        <fieldset className="form detail-edit detail-settings-form" disabled={saving} aria-label={t('設定')}>
           <section className="field">
             <label>{t('タグの名前')}</label>
             <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -819,9 +841,7 @@ export function TopicScreen({ id }: { id: ID }) {
             </section>
           )}
           {feat.folders && <FolderSelect scope="topic" value={tfolder} onChange={setTfolder} />}
-          <button className="btn primary block" disabled={!name.trim() || !tdirty} onClick={saveTopic}>
-            {t('保存')}
-          </button>
+          <DetailSaveButton state={saveState} dirty={tdirty} valid={!!name.trim()} onSave={saveTopic} />
           <MergeBox kind="topic" id={id} name={topic.name} />
           <button className="btn danger block" onClick={async () => {
             if (!confirm(t('「{name}」を削除しますか？\n話題は残り、このタグだけ外れます。', { name: '#' + topic.name }))) return;
@@ -830,11 +850,11 @@ export function TopicScreen({ id }: { id: ID }) {
           }}>
             {t('このタグを削除')}
           </button>
-          </section>
-        </details>
+        </fieldset>
       )}
       {tab === 'calendar' && <EntryCalendar entries={entries} hideTopicId={id} />}
       {tab === 'entries' && <>
+        <LinkExistingEntries kind="topic" id={id} />
         <div className="section-title">{t('話した相手')} <span className="muted">{t('{n}人', { n: people.length })}</span></div>
         {people.length > 0 ? (
           <div className="chips filter">

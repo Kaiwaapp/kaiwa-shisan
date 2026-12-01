@@ -201,6 +201,27 @@ describe('Store', () => {
     expect(a.id).toBe(b.id);
   });
 
+  it('adds a person to multiple live entries without losing links or duplicating group membership', async () => {
+    const store = await fresh();
+    const group = await store.addGroup('Group');
+    const person = await store.addPerson('Person');
+    const other = await store.addPerson('Other');
+    const tag = await store.addTopic('Tag');
+    await store.updatePerson(person.id, { groupIds: [group.id] });
+    const draft = { text: 'A note', personIds: [other.id], topicIds: [tag.id], talkedOn: '2026-11-20' };
+    const first = await store.saveEntry(draft);
+    const second = await store.saveEntry(draft);
+    const viaGroup = await store.saveEntry({ ...draft, groupIds: [group.id] });
+    const removed = await store.saveEntry(draft);
+    await store.deleteEntry(removed.id);
+    expect(await store.addPersonToEntries(person.id, [first.id, first.id, second.id, viaGroup.id, removed.id])).toBe(2);
+    expect(await store.addPersonToEntries(person.id, [first.id, second.id, viaGroup.id])).toBe(0);
+    expect(store.snapshot.entries.find((entry) => entry.id === first.id)).toMatchObject({
+      personIds: [other.id, person.id], topics: [{ topicId: tag.id, source: 'manual' }],
+    });
+    expect(store.snapshot.entries.find((entry) => entry.id === viaGroup.id)?.personIds).toEqual([other.id]);
+  });
+
   it('人を削除しても話題は残る', async () => {
     const s = await fresh();
     const a = await s.addPerson('A');

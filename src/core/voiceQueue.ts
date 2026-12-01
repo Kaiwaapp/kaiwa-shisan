@@ -1,7 +1,7 @@
 import { autoPolishVoice, polishTranscript } from './voicePolish';
 import { currentLang } from '../i18n';
 import type { Store } from './store';
-import { latestVoiceRun, parseVoiceSchedule, voiceScheduleKey, type VoiceFailure, type VoiceLanguage, type VoiceRequest, type VoiceResult, type VoiceSchedule } from './voiceTypes';
+import { latestVoiceRun, parseVoiceSchedule, voiceScheduleKey, type VoiceFailure, type VoiceJob, type VoiceLanguage, type VoiceRequest, type VoiceResult, type VoiceSchedule } from './voiceTypes';
 
 export const voiceScheduleEvent = 'kaiwa-voice-schedule';
 export const voiceProgressEvent = 'kaiwa-voice-progress';
@@ -130,6 +130,7 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
       const due = automatic ? latestVoiceRun(new Date(), settings.time) : Infinity;
       const jobs = (await store.listVoiceJobs()).filter(({ id, audio, failure, addedAt }) => audio && (retryId ? id === retryId : !failure && addedAt <= due))
         .sort((a, b) => a.addedAt - b.addedAt);
+      const toPolish: VoiceJob[] = [];
       for (const job of jobs) {
         try {
           setProgress({ id: job.id, phase: 'decoding' });
@@ -140,13 +141,7 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
           const draft = { ...job, language, transcript, audio: undefined, failure: undefined };
           if (!await store.updateVoiceJob(draft)) continue;
           if (polishAutomatically) {
-            setProgress({ id: job.id, phase: 'polishing' });
-            let polishedTranscript: string | undefined;
-            try {
-              polishedTranscript = await polishTranscript(transcript, AbortSignal.timeout(workerTimeout),
-                (percent) => setProgress({ id: job.id, phase: 'polishing', percent }));
-            } catch { /* The original remains available for review or another attempt. */ }
-            await store.updateVoiceJob({ ...draft, polishedTranscript, polishFailed: !polishedTranscript }).catch(() => {});
+            toPolish.push(draft);
           } else if (automatic && voiceSchedule().autoSave) {
             try { await store.saveVoiceDraft(draft); }
             catch { await store.updateVoiceJob({ ...draft, failure: 'save' }); }
@@ -160,6 +155,18 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
           }
           if (failure === 'model') break;
         }
+      }
+      // Release the recognition model before loading a second model on memory-constrained devices.
+      worker?.terminate();
+      worker = undefined;
+      for (const draft of toPolish) {
+        setProgress({ id: draft.id, phase: 'polishing' });
+        let polishedTranscript: string | undefined;
+        try {
+          polishedTranscript = await polishTranscript(draft.transcript ?? '', AbortSignal.timeout(workerTimeout),
+            (percent) => setProgress({ id: draft.id, phase: 'polishing', percent }));
+        } catch { /* The original remains available for review or another attempt. */ }
+        await store.updateVoiceJob({ ...draft, polishedTranscript, polishFailed: !polishedTranscript }).catch(() => {});
       }
       return jobs.length > 0;
     } finally {

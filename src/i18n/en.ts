@@ -1356,6 +1356,17 @@ const en: Record<string, string> = {
   "提案されたタグを付ける": "Apply suggested tags",
   "追加できるタグの候補はありません。": "There are no matching tags to add.",
   "処理中…": "Working…",
+  '既存の話題を紐づける': 'Link existing topics',
+  '紐づけられる話題がありませんでした。': 'There were no topics to link.',
+  '紐づけられる話題がありません。': 'There are no topics to link.',
+  '{n}件の話題に紐づけました': 'Linked to {n} topics',
+  '話題を紐づけられませんでした。もう一度お試しください。': 'Could not link the topics. Try again.',
+  '検索結果をすべて選ぶ': 'Select all search results',
+  '{n}件を紐づける': 'Link {n} topics',
+  '{n}件のタグ候補を作れませんでした。': 'Could not suggest tags for {n} topics.',
+  'タグ候補の作成を中止しました。': 'Stopped suggesting tags.',
+  'タグ候補を作成中（{done}/{total}件）': 'Suggesting tags ({done}/{total})',
+  '候補の作成を中止': 'Stop generating suggestions',
 };
 
 export default en;
