@@ -53,6 +53,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const ocrFile = useRef<HTMLInputElement>(null);
   const [imageResult, setImageResult] = useState<{ file: File; original: string; text: string }>();
   const [imageBusy, setImageBusy] = useState<'read' | 'polish'>();
+  const [imagePolishStatus, setImagePolishStatus] = useState('');
   const [imageError, setImageError] = useState('');
   const [ocrPerson, setOcrPerson] = useState('');
   const [busy, setBusy] = useState(false);
@@ -167,6 +168,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const readTopicImage = async (file: File) => {
     setImageResult(undefined);
     setImageError('');
+    setImagePolishStatus('');
     setImageBusy('read');
     try {
       if (!file.type.startsWith('image/')) throw new Error(t('画像を読み込めませんでした'));
@@ -183,11 +185,13 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const polishTopicImage = async () => {
     if (!imageResult?.text.trim() || imageBusy) return;
     setImageError('');
+    setImagePolishStatus('');
     setImageBusy('polish');
     try {
       const { polishTranscript } = await import('../core/voicePolish');
       const text = await polishTranscript(imageResult.text, AbortSignal.timeout(240000), undefined, { source: 'image', provider });
       setImageResult({ ...imageResult, text });
+      setImagePolishStatus(t(text === imageResult.text ? '文章に変更はありませんでした。' : '文章を整えました。'));
     } catch {
       setImageError(t('読み取った文字を整えられませんでした。本文はそのまま残しています。'));
     } finally { setImageBusy(undefined); }
@@ -297,7 +301,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
         {imageResult && <>
           <label className="field">{t('読み取った文字')}
             <textarea className="textarea" rows={6} value={imageResult.text} disabled={!!imageBusy}
-              onChange={(event) => setImageResult({ ...imageResult, text: event.target.value })} />
+              onChange={(event) => { setImageResult({ ...imageResult, text: event.target.value }); setImagePolishStatus(''); }} />
           </label>
           {basicOcrPolish && <p className="muted small">{t('端末内で空白・改行や一部の句読点を整えます。誤変換の補正には外部APIを選べます。')}</p>}
           {provider === 'device' && !basicOcrPolish && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
@@ -306,8 +310,9 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
             <button className="btn small" type="button" disabled={!!imageBusy || !imageResult.text.trim() || (!basicOcrPolish && !canGenerate)}
               onClick={() => void polishTopicImage()}>{t(basicOcrPolish ? '文章を整える' : 'AIで整える')}</button>
             {imageResult.text !== imageResult.original && <button className="link small-link" type="button" disabled={!!imageBusy}
-              onClick={() => setImageResult({ ...imageResult, text: imageResult.original })}>{t('元の読み取り結果に戻す')}</button>}
+              onClick={() => { setImageResult({ ...imageResult, text: imageResult.original }); setImagePolishStatus(''); }}>{t('元の読み取り結果に戻す')}</button>}
           </div>
+          {imagePolishStatus && <p className="ai-msg" role="status">{imagePolishStatus}</p>}
           <button className="btn small primary" type="button" disabled={!!imageBusy || !imageResult.text.trim()}
             onClick={() => onOpenEntryOcr(imageResult.text.trim(), ai.ocrAttach ? imageResult.file : undefined)}>{t('話題に入力')}</button>
         </>}

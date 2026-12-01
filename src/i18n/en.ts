@@ -4,6 +4,8 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  "文章に変更はありませんでした。": "No changes were made to the text.",
+  "文章を整えました。": "Text tidied up.",
   "Safariでは端末内AIによる返信案の作成が不安定です": "On-device reply generation can be unreliable in Safari.",
   "Safariでは端末内AIによる会話練習が不安定です": "On-device conversation practice can be unreliable in Safari.",
   "うまくいかない場合は、外部APIに切り替えてお試しください。": "If this feature does not work, switch to the external API and try again.",

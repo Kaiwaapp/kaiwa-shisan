@@ -48,6 +48,7 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
   const unavailable = api ? !ai.enabled || !ai.apiKey.trim() : !basic && deviceReady === false;
   const [percent, setPercent] = useState<number>();
   const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ text: string; changed: boolean }>();
   const [error, setError] = useState('');
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -59,11 +60,13 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
     setBusy(true);
     onBusy(true);
     setError('');
+    setResult(undefined);
     setPercent(undefined);
     try {
       const polished = await polishTranscript(text, controller.signal, setPercent);
       controller.signal.throwIfAborted();
       onChange(polished);
+      setResult({ text: polished, changed: polished !== text });
     } catch (reason) {
       if (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError') {
         setError(t('文章を整えられなかったため、整える前の文章を表示しています。') + ' ' + (api ? aiErrorMessage(reason) : deviceReplyError(reason)));
@@ -82,10 +85,11 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
     <div className="consult-actions">
       <button className="btn small" type="button" disabled={unavailable || disabled || busy || !text.trim()} onClick={() => void run()}>{t(basic ? '文章を整える' : 'AIで整える')}</button>
       {text !== original && <button className="link small-link" type="button" disabled={disabled || busy}
-        onClick={() => onChange(original)}>{t('文字起こしの原文に戻す')}</button>}
+        onClick={() => { onChange(original); setResult(undefined); }}>{t('文字起こしの原文に戻す')}</button>}
     </div>
     {!api && !basic && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
     {busy && <p className="muted small" role="status">{voiceStatus({ phase: 'polishing', percent })}</p>}
+    {result && result.text === text && <p className="ai-msg" role="status">{t(result.changed ? '文章を整えました。' : '文章に変更はありませんでした。')}</p>}
     {error && <p className="ai-msg error" role="alert">{error}</p>}
   </div>;
 }
