@@ -229,9 +229,10 @@ function Shell() {
   else if (head === 'settings') screen = <SettingsScreen />;
   else if (head === 'import') {
     const linkedReply = sub === 'reply' ? query.get('data') : null;
+    const preparedTopics = sub === 'prepared-topics';
     screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}>
       {sub === 'voice' ? <VoiceImportScreen /> : sub === 'people' ? <PeopleImportScreen />
-        : <ImportScreen key={linkedReply ?? sub} directReply={sub === 'reply'} linkedReply={linkedReply} onOpenReply={openReply} />}
+        : <ImportScreen key={linkedReply ?? sub} directReply={sub === 'reply' || preparedTopics} preparedTopics={preparedTopics} linkedReply={linkedReply} onOpenReply={openReply} />}
     </Suspense>;
   }
   else if (head === 'organize') screen = <OrganizeScreen key={sub} scope={sub === 'person' || sub === 'topic' ? sub : 'entry'} />;

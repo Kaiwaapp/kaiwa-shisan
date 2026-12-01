@@ -17,6 +17,7 @@ export interface Repository {
   deletePerson(id: ID): Promise<void>;
   putTopic(t: Topic): Promise<void>;
   deleteTopic(id: ID): Promise<void>;
+  addEntryPerson(personId: ID, entryIds: readonly ID[]): Promise<Entry[]>;
   addEntryTags(tags: ReadonlyMap<ID, readonly ID[]>, source: TagSource): Promise<Entry[]>;
   putEntry(e: Entry): Promise<void>;
   putFolder(f: Folder): Promise<void>;

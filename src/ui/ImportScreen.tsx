@@ -62,8 +62,9 @@ function savedTopicsForPrompt(data: AppData, onlyMyTopics: boolean) {
   }));
 }
 
-export default function ImportScreen({ directReply, linkedReply, onOpenReply, embedded = false }: {
+export default function ImportScreen({ directReply, linkedReply, onOpenReply, embedded = false, preparedTopics = false }: {
   directReply?: boolean;
+  preparedTopics?: boolean;
   embedded?: boolean;
   linkedReply?: string | null;
   onOpenReply: (draft: ImportDraft) => void;
@@ -106,10 +107,10 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
 
   const pick = (s: Source) => { setSource(s); setRaw(''); setConvs(null); setFileName(''); setErr(''); setStep('input'); };
 
-  const replyDrafts = useMemo(() => source === 'reply' ? parseReplyDrafts(raw) : [], [source, raw]);
+  const replyDrafts = useMemo(() => source === 'reply' ? parseReplyDrafts(raw, preparedTopics) : [], [source, raw, preparedTopics]);
   const openReply = (editor: boolean) => {
     if (!replyDrafts.length) {
-      setErr(t('返信案を読み取れませんでした。AIが返したJSONをコピーしてください。'));
+      setErr(t(preparedTopics ? '話題を読み取れませんでした。AIが返した話題のJSONだけを貼り付けてください。' : '返信案を読み取れませんでした。AIが返したJSONをコピーしてください。'));
       return;
     }
     if (editor && replyDrafts.length === 1) {
@@ -120,13 +121,13 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
   };
 
   const onBack = () => {
-    if (directReply && step !== 'preview') back('/ai/chat');
+    if (directReply && step !== 'preview') back(preparedTopics ? '/settings/ai-preparation' : '/ai/chat');
     else if (step === 'input') setStep('source');
     else if (step === 'preview') setStep('input');
     else back('/settings');
   };
 
-  const replyInput = step === 'input' && source === 'reply';
+  const replyInput = step === 'input' && source === 'reply' && !preparedTopics;
   const searchTopics = useMemo(() => replyInput && includeSavedTopics
     ? savedTopicsForPrompt(data, onlyMyTopics) : [], [replyInput, includeSavedTopics, onlyMyTopics, data]);
   const savedTopics = useMemo(() => searchTopics.length ? JSON.stringify(searchTopics) : '', [searchTopics]);
@@ -136,7 +137,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
       includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
-  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t(CHAT_AI_LABEL) : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
+  const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t(preparedTopics ? '話題の取り込み' : CHAT_AI_LABEL) : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
 
   return (
     <div className={embedded ? 'ai-tool import' : 'screen import'}>
@@ -153,7 +154,17 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
           onNext={() => setStep('preview')}
         />
       )}
-      {step === 'input' && source === 'reply' && (
+      {step === 'input' && preparedTopics && (
+        <div className="form">
+          <label className="field">
+            {t('AIが返した話題のJSONを貼り付け')}
+            <textarea className="textarea" value={raw} onChange={(e) => { setRaw(e.target.value); setErr(''); }} />
+          </label>
+          {err && <p className="ai-msg error" role="alert">{err}</p>}
+          <button className="btn primary block" type="button" disabled={!raw.trim()} onClick={() => openReply(false)}>{t('読み込んで確認する')}</button>
+        </div>
+      )}
+      {replyInput && (
         <div className="form">
           <div className="reply-flow">
             <p>{t('ChatGPTなどに、保存済みの話題を探してもらう依頼文を作れます。返信を相談し、返ってきた返信案も取り込めます。')}</p>
@@ -284,14 +295,15 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
           }}
         />
       )}
-      {step === 'input' && source === 'reply' && (
+      {replyInput && (
         <button className="link small-link" type="button" onClick={() => go('/settings/ai-preparation')}>{t('設定や登録内容を外部AIで整理する')}</button>
       )}
       {step === 'preview' && (
         <PreviewStep
           source={source}
           raw={raw}
-          allowNewTags={allowNewTags}
+          allowNewTags={preparedTopics || allowNewTags}
+          preparedTopics={preparedTopics}
           convs={convs ?? []}
           fileName={fileName}
           onDone={(r, folderId, n) => { setResult({ r, folderId, n }); setStep('done'); }}
@@ -454,8 +466,8 @@ function NameWithReading({ name, reading }: { name: string; reading?: string }) 
   return reading ? <ruby>{name}<rt>{reading}</rt></ruby> : name;
 }
 
-function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
-  source: Source; raw: string; convs: AiConversation[]; fileName: string; allowNewTags: boolean;
+function PreviewStep({ source, raw, convs, fileName, allowNewTags, preparedTopics, onDone }: {
+  source: Source; raw: string; convs: AiConversation[]; fileName: string; allowNewTags: boolean; preparedTopics: boolean;
   onDone: (r: ImportResult, folderId: string | null, n: number) => void;
 }) {
   const store = useStore();
@@ -478,10 +490,10 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
   const restrictTags = source === 'reply' && !allowNewTags;
   const knownTags = useMemo(() => new Set(data.topics.map(({ name }) => normalize(name))), [data.topics]);
   const base = useMemo(
-    () => (source === 'reply' ? parseReplyDrafts(raw).map((draft) => restrictTags ? keepKnownReplyTags(draft, knownTags) : draft) : ai_
+    () => (source === 'reply' ? parseReplyDrafts(raw, preparedTopics).map((draft) => restrictTags ? keepKnownReplyTags(draft, knownTags) : draft) : ai_
       ? aiToDrafts(convs, { onlyMine, aiName: AI_NAME[source as 'chatgpt' | 'claude'], maxReply: shortReply ? REPLY_MAX : 0 })
       : chat ? lineToDrafts(chat, self, { onlyMine }) : textToDrafts(raw, split, [])),
-    [ai_, convs, source, shortReply, chat, self, onlyMine, raw, split, restrictTags, knownTags],
+    [ai_, convs, source, shortReply, chat, self, onlyMine, raw, split, restrictTags, knownTags, preparedTopics],
   );
   // 1件ずつの修正(読み方を変えると作り直す)
   const [edits, setEdits] = useState<Record<string, Partial<ImportDraft>>>({});
@@ -668,7 +680,7 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, onDone }: {
               {drafts.length > 1 && (
                 <label className="toggle">
                   <input type="checkbox" checked={d.include} onChange={(e) => edit(d.key, { include: e.target.checked })} />
-                  {t('返信案{n}を取り込む', { n: index + 1 })}
+                  {t(preparedTopics ? '話題{n}を取り込む' : '返信案{n}を取り込む', { n: index + 1 })}
                 </label>
               )}
               <label className="field">

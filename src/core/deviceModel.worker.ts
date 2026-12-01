@@ -11,6 +11,14 @@ const send = (response: ModelResponse) => self.postMessage(response);
 
 self.onmessage = async ({ data: { text, engine, maxTokens } }: MessageEvent<ModelRequest>) => {
   if (!generator) {
+    if (engine === 'wasm' && env.backends.onnx.wasm) {
+      // WebKit workers can import the packaged WASM factory from the app's origin.
+      env.backends.onnx.wasm.wasmPaths = {
+        mjs: new URL('../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs', import.meta.url).href,
+        wasm: new URL('../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', import.meta.url).href,
+      };
+      env.useWasmCache = false;
+    }
     send({ phase: 'loading', percent: 0 });
     try {
       generator = await pipeline('text-generation', model, {

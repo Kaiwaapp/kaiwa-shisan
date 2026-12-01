@@ -158,7 +158,7 @@ function VoiceItem({ job, people, progress, busy, onRetry }: {
     {!phase && !job.failure && job.audio && <p className="muted small">{t('待機中')}</p>}
     {job.transcript && <>
       <label className="field">{t('タイトル')}<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <label className="field">{t('本文')}<textarea className="textarea" rows={5} value={text} disabled={polishing || phase === 'polishing'} onChange={(event) => setEdited(event.target.value)} /></label>
+      <label className="field">{t('本文')}<textarea className="textarea" rows={5} value={text} disabled={polishing || busy} onChange={(event) => setEdited(event.target.value)} /></label>
       <VoicePolishControls original={job.transcript} text={text} disabled={busy || saving} onBusy={setPolishing}
         onChange={(value) => { setEdited(value); setRetriedPolish(true); }} />
       {job.polishFailed && !retriedPolish && <p className="muted small" role="status">{t('自動で整えられなかったため、原文を表示しています。')}</p>}

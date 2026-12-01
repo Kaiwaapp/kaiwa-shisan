@@ -139,8 +139,15 @@ export class Store {
     this.set({ ...this.data, entries: this.data.entries.map((e) => m.get(e.id) ?? e) });
   }
 
+  async addPersonToEntries(personId: ID, entryIds: readonly ID[]) {
+    return this.recordEntryLinks(await this.repo.addEntryPerson(personId, entryIds));
+  }
+
   async addTagsToEntries(tags: ReadonlyMap<ID, readonly ID[]>, source: TagSource) {
-    const updated = await this.repo.addEntryTags(tags, source);
+    return this.recordEntryLinks(await this.repo.addEntryTags(tags, source));
+  }
+
+  private recordEntryLinks(updated: Entry[]) {
     if (updated.length) {
       const byId = new Map(updated.map((entry) => [entry.id, entry]));
       this.set({ ...this.data, entries: this.data.entries.map((entry) => byId.get(entry.id) ?? entry) });
@@ -636,10 +643,11 @@ export class Store {
 
   async updateTopic(id: ID, patch: Partial<Pick<Topic, 'name' | 'reading' | 'folderId'>>) {
     const t = this.data.topics.find((x) => x.id === id);
-    if (!t) return;
+    if (!t) return false;
     const next = { ...t, ...patch, sample: undefined, updatedAt: Date.now() };
     await this.repo.putTopic(next);
     this.set({ ...this.data, topics: this.data.topics.map((x) => (x.id === id ? next : x)) });
+    return true;
   }
 
   async renameTopic(id: ID, name: string, reading?: string) {
