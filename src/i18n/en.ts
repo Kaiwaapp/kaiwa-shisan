@@ -1390,6 +1390,12 @@ const en: Record<string, string> = {
   "話題を選んで候補を確認し、タグを付ける": "Choose topics, review suggestions, and apply tags",
   'このブラウザでは端末内AIを利用できません。ブラウザの設定を確認するか、別のブラウザでお試しください。': 'On-device AI is unavailable in this browser. Check your browser settings or try another browser.',
   'このブラウザ・端末での動作は未確認です。端末内AIの利用可否は利用時に判定します。': 'This browser and device combination has not been verified. On-device AI availability is checked when you use it.',
+  'スレッドを作る': 'Start a thread',
+  '会話の流れを確認': 'Preview the conversation',
+  '最初の話題を書く': 'Write the first topic',
+  '起点にする話題を検索': 'Search for a starting topic',
+  '保存済みの話題を続きにつなぐ': 'Link a saved topic as a follow-up',
+  '続きにする話題を検索': 'Search for a follow-up topic',
 };
 
 export default en;

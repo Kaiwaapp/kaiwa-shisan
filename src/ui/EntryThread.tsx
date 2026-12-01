@@ -1,28 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { conversationThread, threadDescendants } from '../core/conversationThread';
-import { normalize } from '../core/search';
+import { searchEntries, sortEntriesBy } from '../core/search';
 import { entryLabel, type Entry, type ID, type Person } from '../core/types';
 import { t } from '../i18n';
-import { Header } from './components';
+import { Header, LoadMore, useIncremental } from './components';
+import { Sheet } from './interact';
 import { back, formatDate, go, useData } from './hooks';
 
 type ThreadMessage = Pick<Entry, 'id' | 'title' | 'text' | 'speaker' | 'talkedOn' | 'previousEntryId' | 'previousReply'>;
 type ThreadDraft = Pick<ThreadMessage, 'title' | 'text' | 'speaker' | 'talkedOn'>;
 
-export function EntryThread({ entries, people, id, previousId, previousReply, draft, onPrevious, onReply, onNavigate }: {
+export function EntryThread({ entries, people, id, previousId, previousReply, draft, openInitially, onPrevious, onReply, onNavigate }: {
   entries: Entry[];
   people: Person[];
   id?: ID;
   previousId: ID | null;
   previousReply: string;
   draft: ThreadDraft;
+  openInitially?: boolean;
   onPrevious: (id: ID | null) => void;
   onReply: (reply: string) => void;
   onNavigate: (to: string) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
-  const [editing, setEditing] = useState(Boolean(previousId && !id));
-  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState(!!previousId && (!id || !!openInitially));
   const blocked = useMemo(() => id ? threadDescendants(entries, id) : new Set<ID>(), [entries, id]);
   const previous = entries.find((entry) => entry.id === previousId);
   const current = entries.find((entry) => entry.id === id);
@@ -37,24 +38,21 @@ export function EntryThread({ entries, people, id, previousId, previousReply, dr
   const preview: ThreadMessage[] = id
     ? thread.map((entry) => entry.id === id ? { ...entry, ...draft, previousReply } : entry)
     : [...thread, { ...draft, id: draftId, previousEntryId: previousId ?? undefined, previousReply }];
-  const matches = useMemo(() => {
-    if (!choosing) return [];
-    const keyword = normalize(query);
-    return entries.filter((entry) => !blocked.has(entry.id) && (!keyword || normalize(`${entry.title ?? ''} ${entry.text}`).includes(keyword)))
-      .sort((a, b) => b.talkedOn.localeCompare(a.talkedOn) || b.createdAt - a.createdAt);
-  }, [entries, blocked, choosing, query]);
 
   return (
     <section className={editing ? 'panel form entry-thread' : 'entry-thread'} aria-label={t('会話のスレッド')}>
       <div className="entry-thread-actions">
         {id && showThread && <button type="button" className="link small-link thread-entry-link" onClick={() => onNavigate('/thread/' + encodeURIComponent(id))}>{t('スレッドを見る')}</button>}
-        {id && <button type="button" className="link small-link" onClick={() => onNavigate('/new?previous=' + encodeURIComponent(id))}>{t('続きの話題を書く')}</button>}
+        {id && <button type="button" className="link small-link" onClick={() => onNavigate('/new?previous=' + encodeURIComponent(id) + '&thread=1')}>{t(showThread ? '続きの話題を書く' : 'スレッドを作る')}</button>}
         {(entries.length > (id ? 1 : 0) || previousId) && <button type="button" className="link small-link" aria-expanded={editing}
           onClick={() => { setEditing(!editing); setChoosing(!editing && !previousId); }}>
           {previousId ? t('つながりを編集') : t('前の話題をつなぐ')}
         </button>}
       </div>
-      {showThread && editing && <ThreadTimeline entries={preview} people={people} currentId={draftId} />}
+      {showThread && editing && <details className="entry-details">
+        <summary>{t('会話の流れを確認')}</summary>
+        <ThreadTimeline entries={preview} people={people} currentId={draftId} />
+      </details>}
       {editing && <div className="entry-thread-actions">
         <button type="button" className="link small-link" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
           {previous ? t('前の話題を変更') : t('前の話題を選ぶ')}
@@ -62,22 +60,10 @@ export function EntryThread({ entries, people, id, previousId, previousReply, dr
         {previous && <span className="muted small">{entryLabel(previous)}</span>}
         {previousId && <button type="button" className="link small-link" onClick={() => { onPrevious(null); }}>{t('紐づけを外す')}</button>}
       </div>}
-      {choosing && (
-        <div className="field">
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('前の話題を検索')} placeholder={t('前の話題を検索')} />
-          <ul className="rows entry-thread-options">
-            {matches.slice(0, 20).map((entry) => (
-              <li key={entry.id}><button type="button" className="link" onClick={() => {
-                onPrevious(entry.id);
-                setChoosing(false);
-                setQuery('');
-              }}>{entryLabel(entry)}</button></li>
-            ))}
-          </ul>
-          {matches.length === 0 && <p className="muted small">{t('該当なし')}</p>}
-          {matches.length > 20 && <p className="muted small">{t('検索して話題を絞り込んでください')}</p>}
-        </div>
-      )}
+      {choosing && <ThreadTopicPicker label={t('前の話題を検索')} exclude={blocked} onPick={(entry) => {
+        onPrevious(entry.id);
+        setChoosing(false);
+      }} />}
       {editing && (previousId || previousReply) && (
         <label className="field">
           {t('相手の返信（任意）')}
@@ -88,8 +74,38 @@ export function EntryThread({ entries, people, id, previousId, previousReply, dr
   );
 }
 
+function ThreadTopicPicker({ label, exclude, unlinked = false, onPick }: {
+  label: string; exclude?: ReadonlySet<ID>; unlinked?: boolean; onPick: (entry: Entry) => void;
+}) {
+  const data = useData();
+  const [query, setQuery] = useState('');
+  const matches = useMemo(() => {
+    const ids = new Set(data.entries.map((entry) => entry.id));
+    return sortEntriesBy(searchEntries(data, query).filter((entry) =>
+      !exclude?.has(entry.id) && (!unlinked || !entry.previousEntryId || !ids.has(entry.previousEntryId))), 'newest');
+  }, [data, query, exclude, unlinked]);
+  const [limit, more] = useIncremental(matches.length);
+  return <div className="field thread-topic-picker">
+    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={label} placeholder={label} />
+    <div className="thread-topic-results">
+      <ul className="rows thread-index">
+        {matches.slice(0, limit).map((entry) => <li key={entry.id}>
+          <button className="row-item" type="button" onClick={() => onPick(entry)}>
+            <span className="name">{entryLabel(entry)}</span>
+            <span className="sub">{formatDate(entry.talkedOn)}</span>
+            <span className="chev" aria-hidden="true">›</span>
+          </button>
+        </li>)}
+      </ul>
+      {!matches.length && <p className="muted small">{t('該当なし')}</p>}
+      {matches.length > limit && <LoadMore rest={matches.length - limit} onVisible={more} />}
+    </div>
+  </div>;
+}
+
 export function ThreadListScreen() {
   const { entries } = useData();
+  const [creating, setCreating] = useState(false);
   const threads = useMemo(() => {
     const byId = new Map(entries.map((entry) => [entry.id, entry]));
     const groups = new Map<ID, { root: Entry; recent: Entry; count: number }>();
@@ -117,6 +133,16 @@ export function ThreadListScreen() {
   }, [entries]);
   return <div className="screen">
     <Header title={t('スレッド一覧')} left={<button className="link" type="button" onClick={() => back('/')}>{t('‹ 戻る')}</button>} />
+    <div className="consult-actions">
+      <button className="btn small primary" type="button" onClick={() => setCreating(true)}>{t('スレッドを作る')}</button>
+    </div>
+    {creating && <Sheet title={t('スレッドを作る')} onClose={() => setCreating(false)}>
+      <div className="form thread-start">
+        <button className="btn small" type="button" onClick={() => { setCreating(false); go('/new?thread=1'); }}>{t('最初の話題を書く')}</button>
+        {entries.length > 0 && <ThreadTopicPicker label={t('起点にする話題を検索')}
+          onPick={(entry) => { setCreating(false); go('/thread/' + encodeURIComponent(entry.id)); }} />}
+      </div>
+    </Sheet>}
     {threads.length ? <ul className="rows thread-index">
       {threads.map(({ root, recent, count }) => <li key={root.id}>
         <button className="row-item" type="button" onClick={() => go('/thread/' + encodeURIComponent(recent.id))}>
@@ -132,6 +158,8 @@ export function ThreadListScreen() {
 export function ThreadScreen({ id }: { id: ID }) {
   const { entries, people } = useData();
   const thread = useMemo(() => conversationThread(entries, id), [entries, id]);
+  const [attaching, setAttaching] = useState(false);
+  const excluded = useMemo(() => new Set(thread.map((entry) => entry.id)), [thread]);
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const panel = viewport.current;
@@ -146,9 +174,19 @@ export function ThreadScreen({ id }: { id: ID }) {
         <div className="thread-viewport" ref={viewport} tabIndex={0} aria-label={t('会話のスレッド')}>
           <ThreadTimeline entries={thread} people={people} currentId={id} onOpen={(entryId) => go('/edit/' + encodeURIComponent(entryId))} />
         </div>
-        <div className="thread-footer">
-          <button className="btn primary block" onClick={() => go('/new?previous=' + encodeURIComponent(id))}>{t('続きの話題を書く')}</button>
+        <div className="thread-footer form">
+          <button className="btn primary block" onClick={() => go('/new?previous=' + encodeURIComponent(id) + '&thread=1')}>{t('続きの話題を書く')}</button>
+          <button className="link small-link" type="button" onClick={() => setAttaching(true)}>{t('保存済みの話題を続きにつなぐ')}</button>
         </div>
+        {attaching && <Sheet title={t('保存済みの話題を続きにつなぐ')} onClose={() => setAttaching(false)}>
+          <div className="thread-start">
+            <ThreadTopicPicker label={t('続きにする話題を検索')} exclude={excluded} unlinked
+              onPick={(entry) => {
+                setAttaching(false);
+                go('/edit/' + encodeURIComponent(entry.id) + '?previous=' + encodeURIComponent(id) + '&thread=1');
+              }} />
+          </div>
+        </Sheet>}
       </> : <p className="empty">{t('元の話題が見つかりません。')}</p>}
     </div>
   );
