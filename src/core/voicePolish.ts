@@ -46,5 +46,8 @@ export async function polishTranscript(text: string, signal: AbortSignal, onProg
     }
     results.push(result);
   }
-  return results.join('\n').trim();
+  const polished = results.join('\n').trim();
+  const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(polished);
+  if (!japanese || !/[\p{L}\p{N}]$/u.test(polished)) return polished;
+  return polished.replace(/(ました|でした)(?=その後[、\p{L}])/gu, '$1。') + '。';
 }

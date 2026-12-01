@@ -13,6 +13,13 @@ describe('transcript polishing', () => {
     expect(promptOnDevice).toHaveBeenCalledWith(expect.stringContaining(JSON.stringify(source)), controller.signal, undefined, undefined, expect.any(Number));
   });
 
+  it('adds Japanese punctuation if the model returns the words without it', async () => {
+    const source = '駅前で待ち合わせしましたその後コーヒーを飲みました';
+    vi.mocked(promptOnDevice).mockResolvedValueOnce(source);
+    await expect(polishTranscript(source, new AbortController().signal))
+      .resolves.toBe('駅前で待ち合わせしました。その後コーヒーを飲みました。');
+  });
+
   it('retries if the device switches to a fallback model', async () => {
     const source = 'After lunch I took the bus home.';
     vi.mocked(promptOnDevice).mockRejectedValueOnce(new DOMException('Use CPU', 'GpuFallback')).mockResolvedValueOnce(source);
