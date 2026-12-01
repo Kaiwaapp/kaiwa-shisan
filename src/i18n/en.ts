@@ -4,6 +4,9 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  '登録先': 'Save as',
+  '画像を選ぶ': 'Choose image',
+  '設定でClaudeのAPIキーを入れてください。': 'Enter your Claude API key in Settings.',
   '話題一覧を閉じる': 'Close topic list',
   "タグの詳細の表示": "Tag detail views",
   "話題から取り込む": "Import from topics",

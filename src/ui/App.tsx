@@ -118,6 +118,12 @@ function Shell() {
   const requestedTool = AI_TOOLS.find(({ id }) => id === sub)?.id ?? (head === 'consult' ? 'reply' : undefined);
   const reply = useRef<{ key: string; draft: ImportDraft } | null>(null);
   const [consultation, setConsultation] = useState<Consultation>({ conversation: '', topicId: null, reply: null });
+  const ocrImage = useRef<{ key: string; file: File } | null>(null);
+  const openEntryOcr = (file: File) => {
+    const key = newId();
+    ocrImage.current = { key, file };
+    go('/new?ocr=1&image=' + key);
+  };
   const openReply = (draft: ImportDraft) => {
     const key = newId();
     reply.current = { key, draft };
@@ -139,6 +145,7 @@ function Shell() {
           initialPrevious={query.get('previous') ?? undefined}
           returnToThread={query.get('thread') === '1'}
           openOcr={query.get('ocr') === '1'}
+          initialImage={head === 'new' && ocrImage.current?.key === query.get('image') ? ocrImage.current?.file : undefined}
           initialGroup={query.get('group') ?? undefined}
         />
       </div>
@@ -205,7 +212,7 @@ function Shell() {
   else if (head === 'schedule' && feat.schedule) screen = <ScheduleScreen todo={sub === 'todo' && feat.todo} />;
   else if (aiPath && feat.consultTab) {
     screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}>
-      <ConsultScreen consultation={consultation} setConsultation={setConsultation} onOpenReply={openReply} requestedTool={requestedTool}
+      <ConsultScreen consultation={consultation} setConsultation={setConsultation} onOpenReply={openReply} onOpenEntryOcr={openEntryOcr} requestedTool={requestedTool}
         voiceTool={<Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}><VoiceImportScreen embedded /></Suspense>}
         chatTool={<Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}><ImportScreen directReply embedded onOpenReply={openReply} /></Suspense>} />
     </Suspense>;
