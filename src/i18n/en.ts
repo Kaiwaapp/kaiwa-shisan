@@ -1388,6 +1388,8 @@ const en: Record<string, string> = {
   "候補に使うタグを絞る": "Limit the tags AI can suggest",
   "AIでタグ候補を出す": "Suggest tags with AI",
   "話題を選んで候補を確認し、タグを付ける": "Choose topics, review suggestions, and apply tags",
+  'このブラウザでは端末内AIを利用できません。ブラウザの設定を確認するか、別のブラウザでお試しください。': 'On-device AI is unavailable in this browser. Check your browser settings or try another browser.',
+  'このブラウザ・端末での動作は未確認です。端末内AIの利用可否は利用時に判定します。': 'This browser and device combination has not been verified. On-device AI availability is checked when you use it.',
 };
 
 export default en;
