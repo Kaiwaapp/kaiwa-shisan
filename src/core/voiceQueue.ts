@@ -1,3 +1,4 @@
+import { externalVoiceMaxBytes, transcribeExternal, voiceApiKeyValue } from './voiceExternal';
 import { autoPolishVoice, polishTranscript } from './voicePolish';
 import { currentLang } from '../i18n';
 import type { Store } from './store';
@@ -117,7 +118,7 @@ export async function transcribeRecording(
   finally { worker.terminate(); }
 }
 
-export async function runVoiceQueue(store: Store, automatic = false, retryId?: string, preferredLanguage?: VoiceLanguage) {
+export async function runVoiceQueue(store: Store, automatic = false, retryId?: string, preferredLanguage?: VoiceLanguage, external = false) {
   if (running) return false;
   const run = async () => {
     if (running) return false;
@@ -133,11 +134,25 @@ export async function runVoiceQueue(store: Store, automatic = false, retryId?: s
       const toPolish: VoiceJob[] = [];
       for (const job of jobs) {
         try {
-          setProgress({ id: job.id, phase: 'decoding' });
-          const samples = await decode(job.audio!);
-          worker ??= makeWorker();
+          const audio = job.audio!;
           const language = preferredLanguage ?? job.language ?? currentLang();
-          const transcript = await transcribe(worker, { samples, language }, (phase) => setProgress({ id: job.id, ...phase }));
+          let transcript: string;
+          if (external) {
+            const key = voiceApiKeyValue();
+            if (!key) throw new VoiceError('external-auth');
+            if (audio.size > externalVoiceMaxBytes) throw new VoiceError('external-size');
+            setProgress({ id: job.id, phase: 'transcribing' });
+            const result = await transcribeExternal(audio, language, key, AbortSignal.timeout(workerTimeout))
+              .catch(() => { throw new VoiceError('external'); });
+            if (result.failure) throw new VoiceError(result.failure);
+            if (!result.text) throw new VoiceError('empty');
+            transcript = result.text;
+          } else {
+            setProgress({ id: job.id, phase: 'decoding' });
+            const samples = await decode(audio);
+            worker ??= makeWorker();
+            transcript = await transcribe(worker, { samples, language }, (phase) => setProgress({ id: job.id, ...phase }));
+          }
           const draft = { ...job, language, transcript, audio: undefined, failure: undefined };
           if (!await store.updateVoiceJob(draft)) continue;
           if (polishAutomatically) {

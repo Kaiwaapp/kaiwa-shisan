@@ -1,19 +1,35 @@
-import { DeviceAiUnavailable, DeviceAiVerificationNote, useAiProvider } from './AiProvider';
-import { useEffect, useRef, useState } from 'react';
+import { aiErrorMessage } from '../core/ai';
+import { useAiSettings } from './AiTools';
+import { AiProviderPicker, DeviceAiUnavailable, DeviceAiVerificationNote, useAiProvider } from './AiProvider';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { deviceReplyError } from '../core/deviceReplies';
-import { polishTranscript, voicePolishPref } from '../core/voicePolish';
+import { polishTranscript, voicePolishPref, voicePolishProvider, voicePolishProviderPref } from '../core/voicePolish';
 import { t } from '../i18n';
-import { usePref } from './hooks';
+import { go, usePref } from './hooks';
 import { voiceStatus } from './voiceMessages';
+
+const polishProviderEvent = 'kaiwa-voice-polish-provider';
+function subscribePolishProvider(listener: () => void) {
+  addEventListener(polishProviderEvent, listener);
+  return () => removeEventListener(polishProviderEvent, listener);
+}
 
 export function VoicePolishSetting({ disabled }: { disabled: boolean }) {
   const [mode, setMode] = usePref<'manual' | 'auto'>(voicePolishPref, 'manual');
   const { deviceReady, recheck } = useAiProvider();
-  return <><label className="toggle">
-    <input type="checkbox" checked={mode === 'auto'} disabled={disabled || (deviceReady === false && mode !== 'auto')}
+  const [, setProvider] = usePref<'device' | 'api'>(voicePolishProviderPref, 'device');
+  const provider = useSyncExternalStore(subscribePolishProvider, voicePolishProvider);
+  const [ai] = useAiSettings();
+  const unavailable = provider === 'device' ? deviceReady === false : !ai.enabled || !ai.apiKey.trim();
+  return <>
+    <AiProviderPicker provider={provider} choose={(value) => { setMode('manual'); setProvider(value); dispatchEvent(new Event(polishProviderEvent)); }} disabled={disabled} />
+    {provider === 'api' && <p className="muted small">{t('外部で整える場合、文字起こしの文章をClaudeに送ります。')}</p>}
+    {provider === 'api' && unavailable && <button className="link small-link" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
+    <label className="toggle">
+    <input type="checkbox" checked={mode === 'auto'} disabled={disabled || (unavailable && mode !== 'auto')}
       onChange={(event) => setMode(event.target.checked ? 'auto' : 'manual')} />
     <span>{t('文字起こしの完了後にAIで自動で整える')}</span>
-  </label>{deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />}</>;
+  </label>{provider === 'device' && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}</>;
 }
 
 export function VoicePolishControls({ original, text, disabled, onChange, onBusy }: {
@@ -24,13 +40,16 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
   onBusy: (busy: boolean) => void;
 }) {
   const { deviceReady, recheck } = useAiProvider();
+  const api = useSyncExternalStore(subscribePolishProvider, voicePolishProvider) === 'api';
+  const [ai] = useAiSettings();
+  const unavailable = api ? !ai.enabled || !ai.apiKey.trim() : deviceReady === false;
   const [percent, setPercent] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const run = async () => {
-    if (pending.current || deviceReady === false || disabled || !text.trim()) return;
+    if (pending.current || unavailable || disabled || !text.trim()) return;
     const controller = new AbortController();
     pending.current = controller;
     const timer = setTimeout(() => controller.abort(new DOMException('Voice polishing timed out', 'TimeoutError')), 8 * 60_000);
@@ -44,7 +63,7 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
       onChange(polished);
     } catch (reason) {
       if (!controller.signal.aborted || controller.signal.reason?.name === 'TimeoutError') {
-        setError(t('文章を整えられなかったため、整える前の文章を表示しています。') + ' ' + deviceReplyError(reason));
+        setError(t('文章を整えられなかったため、整える前の文章を表示しています。') + ' ' + (api ? aiErrorMessage(reason) : deviceReplyError(reason)));
       }
     } finally {
       clearTimeout(timer);
@@ -57,11 +76,11 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
   };
   return <div className="form">
     <div className="consult-actions">
-      <button className="btn small" type="button" disabled={deviceReady === false || disabled || busy || !text.trim()} onClick={() => void run()}>{t('AIで整える')}</button>
+      <button className="btn small" type="button" disabled={unavailable || disabled || busy || !text.trim()} onClick={() => void run()}>{t('AIで整える')}</button>
       {text !== original && <button className="link small-link" type="button" disabled={disabled || busy}
         onClick={() => onChange(original)}>{t('文字起こしの原文に戻す')}</button>}
     </div>
-    {deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />}
+    {!api && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
     {busy && <p className="muted small" role="status">{voiceStatus({ phase: 'polishing', percent })}</p>}
     {error && <p className="ai-msg error" role="alert">{error}</p>}
   </div>;

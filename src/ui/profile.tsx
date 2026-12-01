@@ -12,11 +12,11 @@ import { t } from '../i18n';
 // AIの自動入力は、編集中に使うときだけ読み込む(普段の起動を重くしない)
 const ProfileAi = lazy(() => import('./ProfileAi'));
 
-export function PersonProfileSection({ person, entries }: { person: Person; entries: Entry[] }) {
+export function PersonProfileSection({ person, entries, openOcr }: { person: Person; entries: Entry[]; openOcr?: boolean }) {
   const store = useStore();
   const all = useProfileFields();
   const fields = visibleFields(all);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(!!openOcr);
   const [ai] = useAiSettings();
   const p = person.profile;
   const filled = fields.filter((f) => p?.fields?.[f.id]?.trim());
@@ -27,7 +27,7 @@ export function PersonProfileSection({ person, entries }: { person: Person; entr
       <ProfileEditor
         person={person}
         entries={entries}
-        showAi={profileReady(ai)}
+        showAi={!!openOcr || !ai.enabled || profileReady(ai)}
         onCancel={() => setEditing(false)}
         onSave={async (next) => { await store.updatePerson(person.id, { profile: next }); setEditing(false); }}
       />
@@ -38,7 +38,7 @@ export function PersonProfileSection({ person, entries }: { person: Person; entr
     return (
       <div className="profile-empty">
         <button className="link small-link" onClick={() => setEditing(true)}>{t('＋ プロフィールを書く')}</button>
-        {profileReady(ai) && <span className="muted small">{t('AIで自動入力もできます')}</span>}
+        {(!ai.enabled || profileReady(ai)) && <span className="muted small">{t('AIで自動入力もできます')}</span>}
       </div>
     );
   }

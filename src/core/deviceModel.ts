@@ -1,3 +1,4 @@
+import { appleWebKit } from './appleWebkit';
 export type DownloadEngine = 'webgpu' | 'wasm';
 export type DeviceEngine = 'browser' | DownloadEngine;
 
@@ -20,11 +21,13 @@ export function downloadedEngine(): Promise<DownloadEngine | null> {
   if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined' || typeof window === 'undefined' || !window.isSecureContext) {
     return Promise.resolve(null);
   }
+  if (appleWebKit(navigator.userAgent)) return Promise.resolve('wasm');
   if (gpuFailed) return Promise.resolve('wasm');
   available ??= (async () => {
     const gpu = (navigator as Navigator & { gpu?: { requestAdapter: () => Promise<{ features: Set<string> } | null> } }).gpu;
     try {
-      if ((await gpu?.requestAdapter())?.features.has('shader-f16')) return 'webgpu';
+      const adapter = gpu && await Promise.race([gpu.requestAdapter(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500))]);
+      if (adapter?.features.has('shader-f16')) return 'webgpu';
     } catch { /* Use WASM on devices that cannot initialize a GPU adapter. */ }
     return 'wasm';
   })();

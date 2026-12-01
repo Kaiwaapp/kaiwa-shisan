@@ -138,6 +138,7 @@ function Shell() {
           initialFolder={query.get('folder') ?? undefined}
           initialPrevious={query.get('previous') ?? undefined}
           returnToThread={query.get('thread') === '1'}
+          openOcr={query.get('ocr') === '1'}
           initialGroup={query.get('group') ?? undefined}
         />
       </div>
@@ -198,7 +199,7 @@ function Shell() {
     else if (sub === 'all') screen = <NameAllScreen key={kind + 'all'} kind={kind} />;
     else if (sub === 'fav') screen = <NameAllScreen key={kind + 'fav'} kind={kind} fav />;
     else if (sub === 'f' && third) screen = <NameFolderScreen key={kind + third} kind={kind} folderId={third} />;
-    else if (sub) screen = kind === 'person' ? <PersonScreen key={sub} id={sub} /> : <TopicScreen key={sub} id={sub} />;
+    else if (sub) screen = kind === 'person' ? <PersonScreen key={sub + (query.get('ocr') ?? '')} id={sub} openOcr={query.get('ocr') === '1'} /> : <TopicScreen key={sub} id={sub} />;
     else screen = <NameFolderScreen key={kind + 'root' + (query.get('rel') ?? '')} kind={kind} folderId={null} rel={query.get('rel')} />;
   }
   else if (head === 'schedule' && feat.schedule) screen = <ScheduleScreen todo={sub === 'todo' && feat.todo} />;
@@ -223,7 +224,7 @@ function Shell() {
   else if (head === 'settings' && sub === 'features' && third) screen = <FeaturesScreen key={third} group={third === 'ai' ? undefined : third} />;
   else if (head === 'settings' && sub === 'display') screen = <DisplaySettingsScreen />;
   else if (head === 'settings' && sub === 'premium') screen = <PremiumSettingsScreen />;
-  else if (head === 'settings' && sub === 'ai-preparation') screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}><AiPreparationScreen /></Suspense>;
+  else if (head === 'settings' && sub === 'ai-preparation') screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}><AiPreparationScreen onOpenReply={openReply} /></Suspense>;
   else if (head === 'settings' && sub === 'preferences') screen = <PreferencesBackupScreen />;
   else if (head === 'settings' && sub === 'delete-data') screen = <DeleteDataScreen />;
   else if (head === 'settings' && sub === 'backup') screen = <BackupSettingsScreen />;

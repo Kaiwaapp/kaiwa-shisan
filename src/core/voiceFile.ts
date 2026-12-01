@@ -1,4 +1,4 @@
-export const voiceFileAccept = 'audio/*,.m4a,.mp3,.wav,.aac,.caf,.ogg,.opus,.flac';
+export const voiceFileAccept = 'audio/mp4,audio/mpeg,audio/wav,audio/aac,audio/x-caf,audio/ogg,audio/flac,audio/webm,audio/aiff,.m4a,.mp3,.wav,.aac,.caf,.ogg,.opus,.flac,.aiff';
 
 const ascii = (bytes: Uint8Array, offset: number, length: number) =>
   String.fromCharCode(...bytes.subarray(offset, offset + length));
@@ -8,7 +8,8 @@ async function* boxes(file: Blob, start: number, end: number) {
     const bytes = await file.slice(offset, Math.min(offset + 16, end)).arrayBuffer();
     const view = new DataView(bytes);
     const size = view.getUint32(0);
-    const header = size === 1 ? 16 : 8;
+    if (/^(image|video|text)\//i.test(file.type)) return false;
+  const header = size === 1 ? 16 : 8;
     if (view.byteLength < header) return;
     const next = size === 0 ? end : offset + (size === 1 ? Number(view.getBigUint64(8)) : size);
     if (!Number.isSafeInteger(next) || next < offset + header || next > end) return;
@@ -58,6 +59,7 @@ function audioWebm(file: Blob) {
 }
 
 export async function isVoiceFile(file: Blob) {
+  if (/^(image|video|text)\//i.test(file.type)) return false;
   const header = new Uint8Array(await file.slice(0, 128).arrayBuffer());
   const magic = ascii(header, 0, 4);
   if (ascii(header, 4, 4) === 'ftyp') return audioMp4(file);

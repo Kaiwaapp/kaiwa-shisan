@@ -623,7 +623,7 @@ function DetailSaveButton({ state, dirty, valid, onSave }: { state: DetailSaveSt
 }
 
 // ---- 人の詳細: この人に話したこと ----
-export function PersonScreen({ id }: { id: ID }) {
+export function PersonScreen({ id, openOcr }: { id: ID; openOcr?: boolean }) {
   const data = useData();
   const store = useStore();
   const feat = useFeatures();
@@ -635,7 +635,8 @@ export function PersonScreen({ id }: { id: ID }) {
   const [sort, setSort] = usePref<EntrySort>('detailSort', 'newest');
   const [topicFilter, setTopicFilter] = useState<ID | null>(null);
   const [preferredTab, setTab] = usePref<'profile' | 'entries' | 'schedule' | 'settings'>('person-detail-tab', 'profile');
-  const tab = !feat.schedule && preferredTab === 'schedule' ? 'profile' : preferredTab;
+  const [ocrEntry, setOcrEntry] = useState(!!openOcr);
+  const tab = ocrEntry || (!feat.schedule && preferredTab === 'schedule') ? 'profile' : preferredTab;
   const [name, setName] = useState(person?.name ?? '');
   const [reading, setReading] = useState(person?.reading ?? '');
   const [pfolder, setPfolder] = useState<ID | null>(person?.folderId ?? null);
@@ -690,6 +691,7 @@ export function PersonScreen({ id }: { id: ID }) {
                 setPgroups(person.groupIds ?? []);
                 setPrel(person.relation);
               }
+              setOcrEntry(false);
               setTab(next);
             });
           }} />
@@ -737,7 +739,7 @@ export function PersonScreen({ id }: { id: ID }) {
             ))}
           </div>
         )}
-        {feat.profile && <PersonProfileSection person={person} entries={mine} />}
+        {(feat.profile || openOcr) && <PersonProfileSection person={person} entries={mine} openOcr={openOcr} />}
         {feat.profile && <div className="section-title">{t('メモ')}</div>}
         <PersonMemo id={id} memo={person.memo} />
       </>}

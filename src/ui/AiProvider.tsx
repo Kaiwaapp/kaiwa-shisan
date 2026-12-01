@@ -1,26 +1,47 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { deviceReplyEngine } from '../core/deviceReplies';
 import { deviceEngineChanged, type DeviceEngine } from '../core/deviceModel';
 import { t } from '../i18n';
 import { ChoiceField } from './ChoiceField';
-import { usePref } from './hooks';
 
 type Provider = 'device' | 'api';
+const preferenceKey = 'kaiwa-shisan:pref:consult:ai-provider';
+const preferenceEvent = 'kaiwa-ai-provider-changed';
+
+function subscribeProvider(listener: () => void) {
+  addEventListener(preferenceEvent, listener);
+  addEventListener('storage', listener);
+  return () => {
+    removeEventListener(preferenceEvent, listener);
+    removeEventListener('storage', listener);
+  };
+}
+
+let providerWithoutStorage: Provider = 'device';
+export function currentAiProvider(): Provider {
+  try { return localStorage.getItem(preferenceKey) === 'api' ? 'api' : 'device'; }
+  catch { return providerWithoutStorage; }
+}
+
+function choose(provider: Provider) {
+  providerWithoutStorage = provider;
+  try { localStorage.setItem(preferenceKey, provider); } catch { /* Use the in-memory choice. */ }
+  dispatchEvent(new Event(preferenceEvent));
+}
 
 export function useAiProvider() {
-  const [preferred, choose] = usePref<Provider | 'auto'>('consult:ai-provider', 'auto');
+  const provider = useSyncExternalStore(subscribeProvider, currentAiProvider);
   const [engine, setEngine] = useState<DeviceEngine | null>();
   const [check, setCheck] = useState(0);
   useEffect(() => {
     let active = true;
     const probe = () => {
-      void deviceReplyEngine().then((next) => { if (active) setEngine(next); });
+      void deviceReplyEngine().then((next) => { if (active) setEngine(next); }, () => { if (active) setEngine(null); });
     };
     addEventListener(deviceEngineChanged, probe);
     probe();
     return () => { active = false; removeEventListener(deviceEngineChanged, probe); };
   }, [check]);
-  const provider: Provider = preferred === 'api' ? 'api' : 'device';
   return { provider, choose, engine, deviceReady: engine === undefined ? undefined : engine !== null,
     recheck: () => { setEngine(undefined); setCheck((n) => n + 1); } };
 }

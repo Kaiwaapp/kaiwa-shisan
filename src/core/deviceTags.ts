@@ -40,5 +40,14 @@ export async function suggestDeviceTags(body: string, candidates: TagCandidate[]
     }
     readTagNumbers(reply, tags).forEach((id) => selected.add(id));
   }
+  if (!selected.size) {
+    const text = normalize(body);
+    for (const tag of candidates) {
+      const name = normalize(tag.name);
+      if (name.length < 2) continue;
+      if (/\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}/u.test(name) ? text.includes(name)
+        : (' ' + text.replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ').includes(' ' + name + ' ')) selected.add(tag.id);
+    }
+  }
   return [...selected].slice(0, 3);
 }

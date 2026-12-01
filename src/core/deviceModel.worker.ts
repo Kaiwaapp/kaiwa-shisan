@@ -1,3 +1,4 @@
+import { appleWebKit } from './appleWebkit';
 import { env, pipeline, type TextGenerationPipeline } from '@huggingface/transformers';
 import type { ModelRequest, ModelResponse } from './deviceModel';
 
@@ -22,7 +23,7 @@ self.onmessage = async ({ data: { text, engine, maxTokens } }: MessageEvent<Mode
     send({ phase: 'loading', percent: 0 });
     try {
       generator = await pipeline('text-generation', model, {
-        revision, device: engine, dtype: engine === 'webgpu' ? 'q4f16' : 'q8',
+        revision, device: engine, dtype: engine === 'webgpu' ? 'q4f16' : appleWebKit(navigator.userAgent) ? 'q4' : 'q8',
         progress_callback: (event) => {
           if (event.status === 'progress' && event.file.endsWith('.onnx')) {
             send({ phase: 'loading', percent: Math.max(0, Math.min(99, Math.round(event.progress))) });

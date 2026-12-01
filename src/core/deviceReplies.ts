@@ -103,6 +103,15 @@ export async function promptOnDevice(text: string, signal: AbortSignal, constrai
   }
 }
 
+export async function promptOnDeviceWithFallback(text: string, signal: AbortSignal, constraint?: object, onProgress?: (percent: number) => void) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await promptOnDevice(text, signal, constraint, onProgress); }
+    catch (error) {
+      if (signal.aborted || attempt >= 2 || !['BrowserFallback', 'GpuFallback'].includes((error as Error)?.name)) throw error;
+    }
+  }
+}
+
 function localStructuredPrompt(text: string) {
   const newLine = text.indexOf('\n');
   const count = /返信案を([135])件/.exec(text.slice(0, newLine))?.[1] ?? '3';

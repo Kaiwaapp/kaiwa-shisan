@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { aiErrorMessage, draftConsultReply } from '../core/ai';
-import { deviceReplyError, makeConsultReplies, promptOnDevice, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
+import { deviceReplyError, makeConsultReplies, promptOnDeviceWithFallback, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
 import { loadReplyStyle } from '../core/replyStyle';
 import type { ImportDraft } from '../core/importers';
 import { entryLabel, newId, today } from '../core/types';
@@ -47,6 +47,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   const data = useData();
   const { copy, voiceInput } = useFeatures();
   const [ai] = useAiSettings();
+  const [ocrPerson, setOcrPerson] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const aiProvider = useAiProvider();
@@ -97,7 +98,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
       const drafts = await makeConsultReplies({ conversation: conversation.trim(), guidance: guidance.trim(), topic: reference,
         knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on',
         mode, limit, purpose, style: loadReplyStyle() },
-      (prompt, schema) => device ? promptOnDevice(prompt, controller.signal, schema, setDownload) : draftConsultReply(ai.apiKey, prompt, schema, controller.signal));
+      (prompt, schema) => device ? promptOnDeviceWithFallback(prompt, controller.signal, schema, setDownload) : draftConsultReply(ai.apiKey, prompt, schema, controller.signal));
       if (controller.signal.aborted) return;
       setConsultation((draft) => ({ ...draft, suggestions: drafts, selected: drafts[0], reply: drafts[0].text }));
     } catch (error) {
@@ -241,6 +242,17 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     </div>,
     practice: <PracticePanel initialTopicId={topicId ?? undefined} aiProvider={aiProvider} />,
     tags: <BulkTags aiProvider={aiProvider} />,
+    ocr: <section className="panel form">
+      <button className="btn small primary" type="button" onClick={() => go('/new?ocr=1')}>{t('画像から話題を作る')}</button>
+      {data.people.length > 0 && <>
+        <ChoiceField label={t('プロフィールを作る相手')} value={ocrPerson} onChange={setOcrPerson}
+          options={[{ value: '', label: t('未設定') }, ...data.people.map(({ id, name }) => ({ value: id, label: name }))]} />
+        <button className="btn small" type="button" disabled={!ocrPerson} onClick={() => go('/people/' + encodeURIComponent(ocrPerson) + '?ocr=1')}>
+          {t('画像からプロフィールを作る')}
+        </button>
+      </>}
+      {!data.people.length && <button className="link small-link" type="button" onClick={() => go('/people/new')}>{t('人を追加')}</button>}
+    </section>,
     voice: voiceTool,
     chat: chatTool,
   };

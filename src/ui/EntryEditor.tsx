@@ -38,12 +38,13 @@ function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
 }
 
 
-export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread }: {
+export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, initialGroup, initialReply, initialPrevious, returnToThread, openOcr }: {
   id?: ID;
   initialPerson?: ID;
   initialReply?: ImportDraft;
   initialPrevious?: ID;
   returnToThread?: boolean;
+  openOcr?: boolean;
   initialTopic?: ID;
   initialFolder?: ID;
   /** グループの画面から開いたとき、そのグループを最初から相手に入れる */
@@ -64,6 +65,7 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
   const [text, setText] = useState(existing?.text ?? initialReply?.text ?? '');
   const [memo, setMemo] = useState(existing?.memo ?? initialReply?.memo ?? '');
   const [memoOpen, setMemoOpen] = useState(!!(existing?.memo ?? initialReply?.memo));
+  const [ocrOpen, setOcrOpen] = useState(!!openOcr);
   const [recordDetailsOpen, setRecordDetailsOpen] = useState(!!existing);
   const [replyNames] = useState(() => {
     const people = initialReply?.people.map((name) => ({ name, id: data.people.find((p) => normalize(p.name) === normalize(name))?.id })) ?? [];
@@ -413,10 +415,13 @@ export function EntryEditor({ id, initialPerson, initialTopic, initialFolder, in
             )}
           </div>
         </details>
-        {(existing || feat.replyDemo || ai.panel) && <details className="entry-details">
+        {ai.panel && <details className="entry-details" open={ocrOpen} onToggle={(event) => setOcrOpen(event.currentTarget.open)}>
+          <summary>{t('画像読み取り・AIの提案')}</summary>
+          {ai.panel}
+        </details>}
+        {(existing || feat.replyDemo) && <details className="entry-details">
           <summary>{t('その他の操作')}</summary>
           <div className="form">
-            {ai.panel}
             {feat.replyDemo && <ReplyDemo people={data.people.map((person) => person.name)} tags={data.topics.map((tag) => tag.name)}
               onApply={(reply, people, tags) => {
                 setText((body) => body.trim() ? body + '\n\n' + reply : reply);
