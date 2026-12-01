@@ -1380,6 +1380,14 @@ const en: Record<string, string> = {
   "AIが返した話題のJSONを貼り付け": "Paste the topic JSON from your AI",
   "話題を読み取れませんでした。AIが返した話題のJSONだけを貼り付けてください。": "Could not read the topics. Paste only the topic JSON returned by your AI.",
   "話題{n}を取り込む": "Import topic {n}",
+  "話題を検索": "Search topics",
+  "タグ候補を出す話題を選ぶ": "Choose topics to suggest tags for",
+  "タグ候補を出すには、先にタグを登録してください。": "Add a tag before generating tag suggestions.",
+  "タグ候補": "Tag suggestions",
+  "候補にするタグ・AIの設定": "Tag and AI settings",
+  "候補に使うタグを絞る": "Limit the tags AI can suggest",
+  "AIでタグ候補を出す": "Suggest tags with AI",
+  "話題を選んで候補を確認し、タグを付ける": "Choose topics, review suggestions, and apply tags",
 };
 
 export default en;
