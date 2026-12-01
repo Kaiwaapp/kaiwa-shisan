@@ -155,7 +155,7 @@ export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiPr
     <details className="entry-details">
       <summary>{t('候補にするタグ・AIの設定')}</summary>
       <div className="form">
-        <AiProviderPicker provider={provider} choose={(next) => { choose(next); setPending(null); }} disabled={busy} />
+        <AiProviderPicker verifiedInWebKit provider={provider} choose={(next) => { choose(next); setPending(null); }} disabled={busy} />
         {topics.length > 0 && <fieldset className="choice-field" disabled={busy}>
           <legend>{t('候補に使うタグを絞る')}</legend>
           <p className="muted small">{t('タグが未選択なら登録済みのタグ全体から探します。候補を確認してから追加できます。')}</p>

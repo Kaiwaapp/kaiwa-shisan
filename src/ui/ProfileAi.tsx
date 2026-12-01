@@ -96,7 +96,7 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
   return (
     <div className="ai-tools profile-ai">
       <div className="ai-sug-head"><span className="muted small">{t('✨ AIで自動入力')}</span></div>
-      <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+      <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={busy} />
       {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章をClaudeに送ります。')}</p>}
       {disabled && <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
       <div className="ai-bar">

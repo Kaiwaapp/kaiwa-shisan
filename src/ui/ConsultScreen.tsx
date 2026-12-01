@@ -6,7 +6,7 @@ import type { ImportDraft } from '../core/importers';
 import { entryLabel, newId, today } from '../core/types';
 import { t } from '../i18n';
 import { useAiSettings } from './AiTools';
-import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, useAiProvider } from './AiProvider';
+import { AiProviderPicker, DeviceAiInfo, DeviceAiUnavailable, DeviceAiVerificationNote, useAiProvider } from './AiProvider';
 import { confirmLeave } from './discard';
 import { ReplyStyleScreen } from './ReplyStyleScreen';
 import { Header } from './components';
@@ -195,7 +195,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     reply: <div className="form">
       {conversationField(true)}
       <section className="panel form consult-panel">
-        <AiProviderPicker provider={provider} choose={choose} disabled={busy} />
+        <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={busy} />
         <ChoiceField label={t('返信の目的')} value={purpose} onChange={setPurpose} disabled={busy}
           options={(Object.keys(PURPOSES) as (keyof typeof REPLY_PURPOSES)[]).map((value) => ({ value, label: t(PURPOSES[value]) }))} />
         <ConsultChoices mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
@@ -281,7 +281,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
       <ChoiceField label={t('登録先')} value={ocrTarget} onChange={setOcrTarget} disabled={!!imageBusy}
         options={[{ value: 'topic', label: t('話題') }, { value: 'profile', label: t('プロフィール') }]} />
       {ocrTarget === 'topic' && <>
-        <AiProviderPicker provider={provider} choose={choose} disabled={!!imageBusy} />
+        <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={!!imageBusy} />
         <button className={imageResult ? "btn small" : "btn small primary"} type="button" disabled={!!imageBusy || provider === 'api' && !ready}
           onClick={() => ocrFile.current?.click()}>{t('画像を選ぶ')}</button>
         <input ref={ocrFile} type="file" accept="image/*" hidden onChange={(event) => {
@@ -297,6 +297,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
             <textarea className="textarea" rows={6} value={imageResult.text} disabled={!!imageBusy}
               onChange={(event) => setImageResult({ ...imageResult, text: event.target.value })} />
           </label>
+          {provider === 'device' && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
           {provider === 'api' && <p className="muted small">{t('AIで整えると、読み取った文字をClaudeに送ります。')}</p>}
           <div className="consult-actions">
             <button className="btn small" type="button" disabled={!!imageBusy || !imageResult.text.trim() || !canGenerate}
