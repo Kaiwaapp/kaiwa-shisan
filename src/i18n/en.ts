@@ -4,7 +4,9 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
-  "Safariでは端末内AIの動作が不安定です": "On-device AI can be unreliable in Safari",
+  "Safariでは端末内AIによる返信案の作成が不安定です": "On-device reply generation can be unreliable in Safari.",
+  "Safariでは端末内AIによる会話練習が不安定です": "On-device conversation practice can be unreliable in Safari.",
+  "うまくいかない場合は、外部APIに切り替えてお試しください。": "If this feature does not work, switch to the external API and try again.",
   "端末内で空白・改行や一部の句読点を整えます。誤変換の補正には外部APIを選べます。": "Clean up spacing, line breaks and some punctuation on this device. Use the external API to correct recognition errors.",
   "文章を整える": "Tidy up text",
   "文字起こしの完了後に自動で整える": "Tidy up automatically after transcription",
