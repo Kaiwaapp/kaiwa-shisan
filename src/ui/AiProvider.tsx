@@ -47,18 +47,18 @@ export function useAiProvider() {
     recheck: () => { setEngine(undefined); setCheck((n) => n + 1); } };
 }
 
-export function AiProviderPicker({ provider, choose, disabled, verifiedInWebKit, safariInstability }: {
+export function AiProviderPicker({ provider, choose, disabled, verifiedInWebKit, safariWarning }: {
   provider: Provider;
   choose: (provider: Provider) => void;
   disabled: boolean;
   verifiedInWebKit?: boolean;
-  safariInstability?: boolean;
+  safariWarning?: string;
 }) {
   return <><ChoiceField label={t('AIの処理方法')} value={provider} onChange={choose} disabled={disabled} options={[
     { value: 'device', label: t('端末内AI') },
     { value: 'api', label: t('外部API（Claude）') },
   ]} />
-    {provider === 'device' && <DeviceAiVerificationNote verifiedInWebKit={verifiedInWebKit} safariInstability={safariInstability} />}
+    {provider === 'device' && <DeviceAiVerificationNote verifiedInWebKit={verifiedInWebKit} safariWarning={safariWarning} />}
   </>;
 }
 
@@ -77,13 +77,14 @@ export function DeviceAiInfo({ engine }: { engine?: DeviceEngine | null }) {
       : '端末内のCPUで処理します。初回は生成モデルを約520MBダウンロードします。')}</p>;
 }
 
-export function DeviceAiVerificationNote({ verifiedInWebKit = false, safariInstability = false }: { verifiedInWebKit?: boolean; safariInstability?: boolean }) {
+export function DeviceAiVerificationNote({ verifiedInWebKit = false, safariWarning }: { verifiedInWebKit?: boolean; safariWarning?: string }) {
   const ua = navigator.userAgent;
   if (verifiedInWebKit && appleWebKit(ua)) return null;
   if (!/iPhone|iPad|iPod|Android|Edg\/|Firefox\/|Safari\//i.test(ua)) return null;
   if (/Chrome\//i.test(ua) && !/Android|Edg\//i.test(ua)) return null;
+  const warning = appleWebKit(ua) ? safariWarning : undefined;
   return <div className="ai-browser-notice">
-    <strong>{t(safariInstability && appleWebKit(ua) ? 'Safariでは端末内AIの動作が不安定です' : 'この環境では動作未確認')}</strong>
-    <p>{t('端末内AIが動かない場合は、外部APIをお試しください。')}</p>
+    <strong>{warning ?? t('この環境では動作未確認')}</strong>
+    <p>{t(warning ? 'うまくいかない場合は、外部APIに切り替えてお試しください。' : '端末内AIが動かない場合は、外部APIをお試しください。')}</p>
   </div>;
 }

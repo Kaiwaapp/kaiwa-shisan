@@ -197,7 +197,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     reply: <div className="form">
       {conversationField(true)}
       <section className="panel form consult-panel">
-        <AiProviderPicker safariInstability provider={provider} choose={choose} disabled={busy} />
+        <AiProviderPicker safariWarning={t('Safariでは端末内AIによる返信案の作成が不安定です')} provider={provider} choose={choose} disabled={busy} />
         <ChoiceField label={t('返信の目的')} value={purpose} onChange={setPurpose} disabled={busy}
           options={(Object.keys(PURPOSES) as (keyof typeof REPLY_PURPOSES)[]).map((value) => ({ value, label: t(PURPOSES[value]) }))} />
         <ConsultChoices mode={mode} setMode={setMode} count={count} setCount={setCount} disabled={busy} />
