@@ -145,7 +145,7 @@ export function ThreadListScreen() {
     </Sheet>}
     {threads.length ? <ul className="rows thread-index">
       {threads.map(({ root, recent, count }) => <li key={root.id}>
-        <button className="row-item" type="button" onClick={() => go('/thread/' + encodeURIComponent(recent.id))}>
+        <button className="row-item" type="button" onClick={() => go('/thread/' + encodeURIComponent(root.id))}>
           <span className="name">{entryLabel(root)}</span>
           <span className="sub">{t('{n}件', { n: count })} · {formatDate(recent.talkedOn)}</span>
           <span className="chev" aria-hidden="true">›</span>
