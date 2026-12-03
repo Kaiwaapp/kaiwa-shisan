@@ -74,7 +74,7 @@ export function EntryThread({ entries, people, id, previousId, previousReply, dr
   );
 }
 
-function ThreadTopicPicker({ label, exclude, unlinked = false, onPick }: {
+export function ThreadTopicPicker({ label, exclude, unlinked = false, onPick }: {
   label: string; exclude?: ReadonlySet<ID>; unlinked?: boolean; onPick: (entry: Entry) => void;
 }) {
   const data = useData();

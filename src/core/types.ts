@@ -126,6 +126,7 @@ export interface Entry {
   speaker?: EntrySpeaker;
   /** この会話の直前の話題と、そのときの相手の返信(任意) */
   previousEntryId?: ID;
+  relatedEntryIds?: ID[];
   previousReply?: string;
   /** タイトル(任意)。未設定なら一覧では本文の1行目を見出しに使う */
   title?: string;
