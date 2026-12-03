@@ -4,6 +4,11 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  "似た話題": "Similar topics",
+  "「{name}」との関連づけを外す": "Unlink {name}",
+  "似た話題をつなぐ": "Link a similar topic",
+  "似た話題を検索": "Search similar topics",
+
   "文脈から文字起こしを補正": "Correct transcript from context",
   "現在の文字起こしをClaudeに送り、文脈から聞き間違いを推定した補正案を作ります。": "Send the current transcript to Claude to draft corrections for likely recognition errors.",
   "補正案を作る": "Draft corrections",

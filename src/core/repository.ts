@@ -19,7 +19,7 @@ export interface Repository {
   deleteTopic(id: ID): Promise<void>;
   addEntryPerson(personId: ID, entryIds: readonly ID[]): Promise<Entry[]>;
   addEntryTags(tags: ReadonlyMap<ID, readonly ID[]>, source: TagSource): Promise<Entry[]>;
-  putEntry(e: Entry): Promise<void>;
+  putEntry(e: Entry, relatedEntryIds?: readonly ID[]): Promise<Entry[] | void>;
   putFolder(f: Folder): Promise<void>;
   deleteFolder(id: ID): Promise<void>;
   putGroup(g: Group): Promise<void>;

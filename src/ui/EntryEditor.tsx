@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { autoFocusRef, focusNoScroll } from './focus';
-import { today, type EntryImage, type EntrySpeaker, type ID } from '../core/types';
+import { entryLabel, today, type EntryImage, type EntrySpeaker, type ID } from '../core/types';
 import { back, go, useData, useStore } from './hooks';
 import { ChoiceField } from './ChoiceField';
 import { ComboPicker, FavButton, FavToggle, Header, sameNameHints } from './components';
@@ -16,7 +16,7 @@ import { Icon } from './icons';
 import { guessReading } from './reading';
 import { ReplyDemo } from './ReplyDemo';
 import { EntryVoiceInput } from './EntryVoiceInput';
-import { EntryThread } from './EntryThread';
+import { EntryThread, ThreadTopicPicker } from './EntryThread';
 
 function NewNameReadings({ names, readings, onChange, auto, prefix = '' }: {
   names: string[];
@@ -61,6 +61,11 @@ export function EntryEditor({ id, afterSave, initialPerson, initialTopic, initia
   const [speaker, setSpeaker] = useState<EntrySpeaker | null>(existing ? existing.speaker ?? null : { kind: 'self' });
   const initialPreviousEntry = data.entries.find((entry) => entry.id === initialPrevious);
   const [previousId, setPreviousId] = useState<ID | null>(existing?.previousEntryId ?? initialPreviousEntry?.id ?? null);
+  const [initialRelated] = useState(() => existing?.relatedEntryIds ?? []);
+  const [relatedIds, setRelatedIds] = useState(initialRelated);
+  const [chooseRelated, setChooseRelated] = useState(false);
+  const related = data.entries.filter((entry) => relatedIds.includes(entry.id));
+  const relatedChanged = relatedIds.length !== initialRelated.length || relatedIds.some((id) => !initialRelated.includes(id));
   const [previousReply, setPreviousReply] = useState(existing?.previousReply ?? '');
   useEffect(() => { if (id) store.markViewed('entry', id); }, [store, id]);
   const [title, setTitle] = useState(existing?.title ?? initialReply?.title ?? '');
@@ -175,7 +180,7 @@ export function EntryEditor({ id, afterSave, initialPerson, initialTopic, initia
   // 開いた時点の内容。これと違えば「入力した」とみなし、キャンセル時に確認する
   const [initial] = useState(() => JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply, speaker]));
   const dirty = !saving && (
-    !!initialReply || !!initialOcr ||
+    !!initialReply || !!initialOcr || relatedChanged ||
     JSON.stringify([title, text, memo, personIds, groupIds, topicIds, talkedOn, previousId, previousReply, speaker]) !== initial || newPeople.length > 0 || newTopics.length > 0 || newFav
   );
   const [asking, setAsking] = useState(false);
@@ -239,7 +244,7 @@ export function EntryEditor({ id, afterSave, initialPerson, initialTopic, initia
     const folderId = existing ? undefined : (initialFolder ?? initialPreviousEntry?.folderId ?? null);
     let entry;
     try {
-      entry = await store.saveEntry({ title, text, speaker, previousEntryId: previousId, previousReply, ...(showMemo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
+      entry = await store.saveEntry({ title, text, speaker, previousEntryId: previousId, previousReply, ...(relatedChanged ? { relatedEntryIds: relatedIds } : {}), ...(showMemo ? { memo } : {}), personIds, groupIds, newPeople: newPeople.map((name, i) => ({ name, reading: personReadings[i] })), topicIds, newTopics: newTopics.map((name, i) => ({ name, reading: topicReadings[i] })), aiTopicIds, aiNewTopics, talkedOn, folderId, imageIds, newImages: [...pendingImages.values()], ...(existing ? {} : { favorite: newFav }) }, id);
     } catch {
       // 保存に失敗したら入力はそのまま残して、もう一度押せるようにする
       saved.current = false;
@@ -439,6 +444,26 @@ export function EntryEditor({ id, afterSave, initialPerson, initialTopic, initia
             if (previous !== previousId) setPreviousReply('');
             setPreviousId(previous);
           }} onReply={setPreviousReply} onNavigate={navigateThread} />
+        {(related.length > 0 || data.entries.some((entry) => entry.id !== id)) && <details className="entry-details">
+          <summary>{t('似た話題')}{related.length > 0 && <span className="muted small"> {related.length}</span>}</summary>
+          <div className="form">
+            {related.map((entry) => <div className="entry-thread-actions" key={entry.id}>
+              <button className="link small-link" type="button" onClick={() => navigateThread('/edit/' + encodeURIComponent(entry.id))}>{entryLabel(entry)}</button>
+              <button className="link small-link" type="button"
+                aria-label={t('「{name}」との関連づけを外す', { name: entryLabel(entry) })}
+                onClick={() => setRelatedIds((ids) => ids.filter((id) => id !== entry.id))}>{t('紐づけを外す')}</button>
+            </div>)}
+            {data.entries.some((entry) => entry.id !== id && !relatedIds.includes(entry.id)) && <>
+              <button className="link small-link" type="button" aria-expanded={chooseRelated}
+                onClick={() => setChooseRelated(!chooseRelated)}>{t('似た話題をつなぐ')}</button>
+              {chooseRelated && <ThreadTopicPicker label={t('似た話題を検索')}
+                exclude={new Set([...relatedIds, ...(id ? [id] : [])])} onPick={(entry) => {
+                  setRelatedIds((ids) => [...ids, entry.id]);
+                  setChooseRelated(false);
+                }} />}
+            </>}
+          </div>
+        </details>}
         {afterSave && existing && !dirty && feat.consultTab && (
           <button type="button" className="link small-link"
             onClick={() => navigateThread('/practice/' + encodeURIComponent(existing.id) + '?from=editor')}>

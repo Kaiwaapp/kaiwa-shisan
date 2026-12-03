@@ -32,6 +32,7 @@ export interface EntryInput {
   folderId?: ID | null;
   speaker?: EntrySpeaker | null;
   previousEntryId?: ID | null;
+  relatedEntryIds?: ID[];
   previousReply?: string;
   /** お気に入り。未指定なら今の状態のまま */
   favorite?: boolean;
@@ -217,15 +218,19 @@ export class Store {
     if (imageIds.length) entry.imageIds = [...new Set(imageIds)];
     // 画像を先に保存してから話題を保存する(途中で閉じても話題が画像を見失わない)
     for (const img of input.newImages ?? []) if (imageIds.includes(img.id)) await this.repo.putImage(img);
-    await this.repo.putEntry(entry);
+    const updated = await this.repo.putEntry(entry, input.relatedEntryIds);
+    const savedEntry = updated?.[0] ?? entry;
+    const affected = new Map(updated?.map((item) => [item.id, item]));
+    affected.set(savedEntry.id, savedEntry);
     for (const old of prev?.imageIds ?? []) if (!imageIds.includes(old)) await this.repo.deleteImage(old).catch(() => {});
     this.set({
       ...this.data,
-      entries: prev
-        ? this.data.entries.map((e) => (e.id === entry.id ? entry : e))
-        : [...this.data.entries, entry],
+      entries: [
+        ...this.data.entries.map((e) => affected.get(e.id) ?? e),
+        ...(prev ? [] : [savedEntry]),
+      ],
     });
-    return entry;
+    return savedEntry;
   }
 
   async appendEntryMemo(id: ID, addition: string): Promise<boolean> {

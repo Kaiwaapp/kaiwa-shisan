@@ -75,6 +75,23 @@ describe('Store', () => {
       .toEqual({ kind: 'self' });
   });
 
+  it('似た話題は双方に保存され、スレッドと独立して解除できる', async () => {
+    const store = await fresh();
+    const input = { personIds: [], topicIds: [], talkedOn: '2026-11-29' };
+    const first = await store.saveEntry({ ...input, text: '駅前のカフェ' });
+    const second = await store.saveEntry({ ...input, text: '住宅街のカフェ',
+      relatedEntryIds: [first.id, first.id, 'missing'] });
+    expect(second.relatedEntryIds).toEqual([first.id]);
+    expect(store.snapshot.entries.find(({ id }) => id === first.id)?.relatedEntryIds).toEqual([second.id]);
+    expect(conversationThread(store.snapshot.entries, second.id).map(({ id }) => id)).toEqual([second.id]);
+    const backup = parseBackup(JSON.stringify(toBackup(store.snapshot)));
+    expect(backup.entries.find(({ id }) => id === second.id)?.relatedEntryIds).toEqual([first.id]);
+    await store.saveEntry({ ...input, text: 'カフェを編集' }, first.id);
+    expect(store.snapshot.entries.find(({ id }) => id === first.id)?.relatedEntryIds).toEqual([second.id]);
+    await store.saveEntry({ ...input, text: first.text, relatedEntryIds: [] }, first.id);
+    expect(store.snapshot.entries.every(({ relatedEntryIds }) => !relatedEntryIds?.length)).toBe(true);
+  });
+
   it('会話の続きと相手の返信を保存し、循環を防ぎ、リンクだけを外せる', async () => {
     const store = await fresh();
     const input = { personIds: [], topicIds: [], talkedOn: '2026-11-29' };

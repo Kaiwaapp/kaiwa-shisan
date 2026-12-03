@@ -196,7 +196,42 @@ export class IdbRepository implements Repository {
     });
   }
 
-  async putEntry(e: Entry) { await this.write((db) => db.put('entries', e)); }
+  async putEntry(entry: Entry, relatedEntryIds?: readonly ID[]) {
+    return this.write(async (db) => {
+      const tx = db.transaction('entries', 'readwrite');
+      const current = await tx.store.get(entry.id);
+      const previous = new Set(current?.relatedEntryIds ?? []);
+      if (relatedEntryIds === undefined) {
+        const links = current ? current.relatedEntryIds : entry.relatedEntryIds;
+        const next = { ...entry };
+        if (links) next.relatedEntryIds = links;
+        else delete next.relatedEntryIds;
+        await tx.store.put(next);
+        await tx.done;
+        return [next];
+      }
+      const desired = new Set(relatedEntryIds.filter((id) => id !== entry.id));
+      const updated: Entry[] = [];
+      for (const id of new Set([...previous, ...desired])) {
+        const peer = await tx.store.get(id);
+        if (!peer || (peer.deletedAt && !previous.has(id))) {
+          desired.delete(id);
+          continue;
+        }
+        const links = new Set(peer.relatedEntryIds);
+        if (links.has(entry.id) === desired.has(id)) continue;
+        if (desired.has(id)) links.add(entry.id);
+        else links.delete(entry.id);
+        const next = { ...peer, relatedEntryIds: [...links], updatedAt: entry.updatedAt };
+        await tx.store.put(next);
+        updated.push(next);
+      }
+      const next = { ...entry, relatedEntryIds: [...desired] };
+      await tx.store.put(next);
+      await tx.done;
+      return [next, ...updated];
+    });
+  }
   async deleteEntry(id: string) { await this.write((db) => db.delete('entries', id)); }
   async putFolder(f: Folder) { await this.write((db) => db.put('folders', f)); }
   async deleteFolder(id: string) { await this.write((db) => db.delete('folders', id)); }
