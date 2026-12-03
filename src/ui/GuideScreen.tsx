@@ -1,5 +1,6 @@
 import { CHAT_AI_LABEL } from './aiTools';
 import { back, go } from './hooks';
+import { copyText } from './interact';
 import { Header } from './components';
 import { useFeatures } from './features';
 import { t } from '../i18n';
@@ -303,6 +304,42 @@ function ManualUseCase() {
   );
 }
 
+function OrganizeBackupUseCase() {
+  const prompt = t('添付したバックアップを整理し、会話のネタ帳で読み込める一括バックアップJSONとして返してください。元のJSONの形式と既存のID、本文、人、フォルダ、グループ、予定、ToDoを維持してください。別の話題が混ざっていたら分割し、元の順で前後をつないでください。同じ話や似た話は双方から関連づけてください。話者が空の項目は自分にしてください。内容に合うタグを付け、必要なら新規タグを作ってください。漫画・映画・ゲームなどの作品名が出てきたら、確認できる作品すべてに個別のタグを付け、略称は同じ作品タグにまとめてください。');
+  const format = t('前後のつながりは previousEntryId、似た話題は双方の relatedEntryIds、話者は speaker の kind を self にして保存してください。entries、topics、その他の配列を含む完全なJSONを返し、分割した話題と新規タグだけに新しいIDを付けてください。');
+  const request = prompt + '\n\n' + format;
+  return <section className="panel guide-card">
+    <div className="guide-text"><h2 id="example-organize-backup" className="guide-section-heading" tabIndex={-1}>{t('外部AIで記録をまとめて整理する')}</h2></div>
+    <ol className="guide-use-case">
+      <li>
+        <h3><span className="guide-num" aria-hidden="true">1</span>{t('一括バックアップを保存')}</h3>
+        <p>{t('設定の「バックアップ」で「すべて書き出す（一括）」を選びます。戻せるように元のファイルを別に保管してください。残したい添付画像があれば、画像付きのバックアップも保管します。')}</p>
+        <button className="link small-link" type="button" onClick={() => go('/settings/backup')}>{t('バックアップを開く')}</button>
+      </li>
+      <li>
+        <h3><span className="guide-num" aria-hidden="true">2</span>{t('外部AIに整理を頼む')}</h3>
+        <p>{t('外部AIへ共有してよいデータを確認し、バックアップのコピーと依頼文を送ります。受け取った整理済みの一括JSONは元のファイルと別の名前で保存します。')}</p>
+        <button className="link small-link" type="button" onClick={(event) => copyText(request, event.currentTarget)}>{t('依頼文をコピー')}</button>
+        <details className="entry-details">
+          <summary>{t('依頼文を見る')}</summary>
+          <p>{prompt}</p>
+          <p>{format}</p>
+        </details>
+      </li>
+      <li>
+        <h3><span className="guide-num" aria-hidden="true">3</span>{t('整理済みファイルを確認してから全削除')}</h3>
+        <p>{t('「バックアップから読み込む」で整理済みJSONを選び、読み込み前の確認画面で件数を見ます。「やめる」で戻り、元のバックアップが手元にあることを確認してから、設定の「データの一括削除」で「すべての記録を削除」を選びます。')}</p>
+        <button className="link small-link" type="button" onClick={() => go('/settings/delete-data')}>{t('データの一括削除')}</button>
+      </li>
+      <li>
+        <h3><span className="guide-num" aria-hidden="true">4</span>{t('整理済みファイルを取り込む')}</h3>
+        <p>{t('設定の「バックアップから読み込む」で整理済みJSONを選び、「今のデータを置き換える」で読み込みます。話題・タグ・つながりを確認し、元に戻したい場合は保管しておいた元のバックアップで置き換えます。')}</p>
+        <button className="link small-link" type="button" onClick={() => go('/settings/backup')}>{t('バックアップを開く')}</button>
+      </li>
+    </ol>
+  </section>;
+}
+
 function GuideContents({ sections }: { sections: { id: string; title: string }[] }) {
   return (
     <nav className="panel guide-toc" aria-label={t('目次')}>
@@ -331,9 +368,11 @@ export default function GuideScreen({ examples = false }: { examples?: boolean }
           <GuideContents sections={[
             { id: 'example-reply', title: '返信に迷ったとき' },
             { id: 'example-manual', title: '話したことをメモする' },
+            { id: 'example-organize-backup', title: '外部AIで記録をまとめて整理する' },
           ]} />
           <ReplyUseCase />
           <ManualUseCase />
+          <OrganizeBackupUseCase />
         </div>
       </div>
     );

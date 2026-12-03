@@ -4,6 +4,17 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  "前後のつながりは previousEntryId、似た話題は双方の relatedEntryIds、話者は speaker の kind を self にして保存してください。entries、topics、その他の配列を含む完全なJSONを返し、分割した話題と新規タグだけに新しいIDを付けてください。": "Use previousEntryId for sequence links, relatedEntryIds on both entries for similar topics, and speaker.kind = self for missing speakers. Return the complete JSON with entries, topics and the other arrays. Assign new IDs only to split topics and new tags.",
+  "設定の「バックアップから読み込む」で整理済みJSONを選び、「今のデータを置き換える」で読み込みます。話題・タグ・つながりを確認し、元に戻したい場合は保管しておいた元のバックアップで置き換えます。": "In Settings → Backup, choose Restore from backup, select the organized JSON and choose Replace current data. Check your topics, tags and links. Use your original backup to restore if needed.",
+  "整理済みファイルを取り込む": "Import the organized file",
+  "「バックアップから読み込む」で整理済みJSONを選び、読み込み前の確認画面で件数を見ます。「やめる」で戻り、元のバックアップが手元にあることを確認してから、設定の「データの一括削除」で「すべての記録を削除」を選びます。": "Choose the organized JSON in Restore from backup and review its counts in the preview. Select Cancel to go back. Once you have confirmed that you still have your original backup, go to Settings → Delete data and select Delete all records.",
+  "整理済みファイルを確認してから全削除": "Check the organized file before deleting everything",
+  "外部AIへ共有してよいデータを確認し、バックアップのコピーと依頼文を送ります。受け取った整理済みの一括JSONは元のファイルと別の名前で保存します。": "Check which data you can share, then send a copy of the backup and your request. Save the full JSON returned by the AI under a different name.",
+  "外部AIに整理を頼む": "Ask an external AI to organize it",
+  "設定の「バックアップ」で「すべて書き出す（一括）」を選びます。戻せるように元のファイルを別に保管してください。残したい添付画像があれば、画像付きのバックアップも保管します。": "In Settings → Backup, select Export all. Keep the original file separately so you can restore it. If you need attachments, keep a backup with images too.",
+  "一括バックアップを保存": "Save a full backup",
+  "外部AIで記録をまとめて整理する": "Organize your records in bulk with external AI",
+  "添付したバックアップを整理し、会話のネタ帳で読み込める一括バックアップJSONとして返してください。元のJSONの形式と既存のID、本文、人、フォルダ、グループ、予定、ToDoを維持してください。別の話題が混ざっていたら分割し、元の順で前後をつないでください。同じ話や似た話は双方から関連づけてください。話者が空の項目は自分にしてください。内容に合うタグを付け、必要なら新規タグを作ってください。漫画・映画・ゲームなどの作品名が出てきたら、確認できる作品すべてに個別のタグを付け、略称は同じ作品タグにまとめてください。": "Please organize the attached backup and return a full backup JSON file that the app can read. Preserve the format, existing IDs, original text, people, folders, groups, events and to-dos. Split unrelated topics and link them in their original order. Link identical or similar topics in both directions. Set missing speakers to me. Add relevant tags and create new ones when needed. Tag every identifiable work mentioned, including manga, films and games, and use one tag for alternate names of the same work.",
   "似た話題": "Similar topics",
   "「{name}」との関連づけを外す": "Unlink {name}",
   "似た話題をつなぐ": "Link a similar topic",
