@@ -206,6 +206,8 @@ export function PreferencesBackupScreen() {
 
   return (
     <SettingsSub title={t('設定のバックアップと初期化')}>
+      {notice && !error && <div className="panel" role="status"><p className="notice">{t(notice)}</p></div>}
+      {error && <div className="panel" role="alert"><p className="ai-msg error">{t(error)}</p></div>}
       <section className="panel">
         <h2>{t('設定のバックアップ')}</h2>
         <p className="muted small">{t('言語、画面の色、機能のオン・オフ、関係やプロフィールの項目、取り込み時の選択などを保存できます。')}</p>
@@ -225,8 +227,6 @@ export function PreferencesBackupScreen() {
         <p className="muted small">{t('保存した記録と、この端末のAIのAPIキーはそのままです。')}</p>
         <button className="btn danger block" disabled={busy} onClick={() => apply('reset')}>{t('初期設定に戻す')}</button>
       </section>
-      {notice && !error && <p role="status">{t(notice)}</p>}
-      {error && <p role="alert">{t(error)}</p>}
     </SettingsSub>
   );
 }
@@ -237,6 +237,10 @@ export function DeleteDataScreen() {
   const store = useStore();
   const deleting = useRef(false);
   const [status, setStatus] = useState<'idle' | 'deleting' | 'done' | 'error'>('idle');
+  const outcome = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (status === 'done' || status === 'error') outcome.current?.focus();
+  }, [status]);
   const counts = [
     ['話題', data.entries.length],
     ['最近削除した項目', store.trash.length],
@@ -266,6 +270,12 @@ export function DeleteDataScreen() {
 
   return (
     <SettingsSub title={t('データの一括削除')}>
+      {status === 'done' && <div className="panel" ref={outcome} tabIndex={-1} role="status">
+        <p className="notice">{t('すべての記録を削除しました。')}</p>
+      </div>}
+      {status === 'error' && <div className="panel" ref={outcome} tabIndex={-1} role="alert">
+        <p className="ai-msg error">{t('削除できませんでした。もう一度お試しください。')}</p>
+      </div>}
       <p className="muted">{t('この端末に保存した記録、取り込み中の録音、添付画像をすべて削除します。必要なデータは先にバックアップしてください。')}</p>
       <ul className="rows">
         {counts.map(([label, count]) => (
@@ -279,8 +289,6 @@ export function DeleteDataScreen() {
       <button className="btn danger block" disabled={!total || status === 'deleting'} onClick={remove}>
         {status === 'deleting' ? t('削除中…') : t('すべての記録を削除')}
       </button>
-      {status === 'done' && <p role="status">{t('すべての記録を削除しました。')}</p>}
-      {status === 'error' && <p role="alert">{t('削除できませんでした。もう一度お試しください。')}</p>}
     </SettingsSub>
   );
 }
