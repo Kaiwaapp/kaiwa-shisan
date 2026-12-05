@@ -176,28 +176,30 @@ export function ThreadScreen({ id }: { id: ID }) {
   const [attaching, setAttaching] = useState(false);
   const excluded = useMemo(() => new Set(thread.map((entry) => entry.id)), [thread]);
   const viewport = useRef<HTMLDivElement>(null);
+  const isRoot = thread[0]?.id === id;
   useEffect(() => {
     const panel = viewport.current;
     const current = panel?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (panel && current) panel.scrollTop += current.getBoundingClientRect().top - panel.getBoundingClientRect().top - 110;
-  }, [id, thread.length]);
+    if (!panel || !current) return;
+    panel.scrollTop = isRoot ? 0 : panel.scrollTop + current.getBoundingClientRect().top - panel.getBoundingClientRect().top - 110;
+  }, [id, isRoot, thread.length]);
 
   return (
     <div className="screen thread-screen">
       <Header title={t('会話のスレッド')} left={<button className="link" onClick={() => back('/edit/' + encodeURIComponent(id))}>{t('‹ 戻る')}</button>} />
-      {related.length > 0 && <section className="thread-related" aria-labelledby="thread-related-title">
-        <h2 id="thread-related-title">{t('似た話題')} <span className="muted small">{t('{n}件', { n: related.length })}</span></h2>
-        <ul className="thread-related-list">
-          {related.map((entry) => <li key={entry.id}>
-            <button className="thread-related-card" type="button" onClick={() => go('/thread/' + encodeURIComponent(entry.id))}>
-              <strong>{entryLabel(entry) || t('（本文なし）')}</strong>
-              {entry.title?.trim() && entry.text.trim() && <span>{entry.text}</span>}
-            </button>
-          </li>)}
-        </ul>
-      </section>}
       {thread.length > 0 ? <>
         <div className="thread-viewport" ref={viewport} tabIndex={0} aria-label={t('会話のスレッド')}>
+          {related.length > 0 && <section className="thread-related" aria-labelledby="thread-related-title">
+            <h2 id="thread-related-title">{t('似た話題')} <span className="muted small">{t('{n}件', { n: related.length })}</span></h2>
+            <ul className="thread-related-list">
+              {related.map((entry) => <li key={entry.id}>
+                <button className="thread-related-card" type="button" onClick={() => go('/thread/' + encodeURIComponent(entry.id))}>
+                  <strong>{entryLabel(entry) || t('（本文なし）')}</strong>
+                  {entry.title?.trim() && entry.text.trim() && <span>{entry.text}</span>}
+                </button>
+              </li>)}
+            </ul>
+          </section>}
           <ThreadTimeline entries={thread} people={people} currentId={id} onOpen={(entryId) => go('/edit/' + encodeURIComponent(entryId))} />
         </div>
         <div className="thread-footer form">
