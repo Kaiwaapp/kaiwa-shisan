@@ -29,6 +29,7 @@ import { useVoiceScheduler } from './voiceJobs';
 
 // 取り込み画面は開いたときだけ読み込む(普段の起動を重くしない)
 const AiPreparationScreen = lazy(() => import('./AiPreparationScreen'));
+const CalendarImportScreen = lazy(() => import('./CalendarImportScreen'));
 const ImportScreen = lazy(() => import('./ImportScreen'));
 const VoiceImportScreen = lazy(() => import('./VoiceImportScreen'));
 const PeopleImportScreen = lazy(() => import('./PeopleImportScreen'));
@@ -210,6 +211,7 @@ function Shell() {
     else if (sub) screen = kind === 'person' ? <PersonScreen key={sub + (query.get('ocr') ?? '')} id={sub} openOcr={query.get('ocr') === '1'} /> : <TopicScreen key={sub} id={sub} />;
     else screen = <NameFolderScreen key={kind + 'root' + (query.get('rel') ?? '')} kind={kind} folderId={null} rel={query.get('rel')} />;
   }
+  else if (head === 'schedule' && sub === 'import' && feat.schedule) screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}><CalendarImportScreen /></Suspense>;
   else if (head === 'schedule' && feat.schedule) screen = <ScheduleScreen todo={sub === 'todo' && feat.todo} />;
   else if (aiPath && feat.consultTab) {
     screen = <Suspense fallback={<div className="loading">{t('読み込み中…')}</div>}>
@@ -257,7 +259,7 @@ function Shell() {
   const isAiToolLink = head === 'practice' || (head === 'import' && (sub === 'reply' || sub === 'voice'));
   const tab = homeTab ? '' : (aiPath || isAiToolLink) && feat.consultTab ? 'ai'
     : head === 'import' ? 'settings' : head === 'practice' ? '' : (head ?? '');
-  const onSchedule = head === 'schedule' && feat.schedule;
+  const onSchedule = head === 'schedule' && sub !== 'import' && feat.schedule;
   const onTodo = onSchedule && sub === 'todo' && feat.todo;
   const fabLabel = head === 'people' ? t('人を追加') : head === 'topics' ? t('タグを追加') : onTodo ? t('ToDoを追加') : onSchedule ? t('予定を追加') : t('話題を追加');
   const showFab = !selecting && head !== 'settings' && head !== 'import' && head !== 'organize' && head !== 'trash'

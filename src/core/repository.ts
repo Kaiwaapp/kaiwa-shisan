@@ -2,6 +2,9 @@ import type { AppData, Entry, EntryImage, Folder, Group, Person, ScheduleEvent, 
 
 import type { VoiceJob } from './voiceTypes';
 
+export type DeleteCategory = keyof AppData | 'trash' | 'voiceJobs';
+export type DeletionSelection = Partial<Record<DeleteCategory, readonly ID[]>>;
+
 /**
  * 保存先の抽象。Webは IndexedDB、将来のネイティブ版は SQLite 実装に差し替える。
  * 同期(課金機能)もこのインターフェースの裏側に足す想定。
@@ -26,6 +29,7 @@ export interface Repository {
   deleteGroup(id: ID): Promise<void>;
   deleteEntry(id: ID): Promise<void>;
   putEvent(e: ScheduleEvent): Promise<void>;
+  addCalendarEvents(events: ScheduleEvent[]): Promise<ScheduleEvent[]>;
   deleteEvent(id: ID): Promise<void>;
   putTodo(t: Todo): Promise<void>;
   deleteTodo(id: ID): Promise<void>;
@@ -39,4 +43,5 @@ export interface Repository {
   replaceAll(data: AppData): Promise<void>;
   /** 記録と添付画像を1つのトランザクションで削除する */
   clearAll(): Promise<void>;
+  clearSelected(selection: DeletionSelection): Promise<AppData>;
 }

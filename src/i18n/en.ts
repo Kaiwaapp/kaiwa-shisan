@@ -4,6 +4,28 @@
  * 話題の本文・人名・タグ名などユーザーが書いた内容は翻訳しない。
  */
 const en: Record<string, string> = {
+  "タイトルなしの予定": "Untitled event",
+  "終了：{dateTime}": "Ends: {dateTime}",
+  "終日の終了日（この日は含まない）：{dateTime}": "All-day end date (exclusive): {dateTime}",
+  "カレンダーファイルを読み込めませんでした。2MB以内の.icsファイルを選んでください。": "Could not read the calendar. Choose an .ics file up to 2 MB.",
+  "予定を取り込めませんでした。もう一度お試しください。": "Could not import events. Try again.",
+  "カレンダーから取り込む": "Import from Calendar",
+  "カレンダーから書き出した.icsファイルや、受け取った予定の.icsファイルを選びます。iPhoneでは「ファイル」に保存してから選べます。": "Choose an .ics file exported from a calendar or received as an attachment. On iPhone, save it in Files first.",
+  "カレンダーファイルを選ぶ": "Choose calendar file",
+  "繰り返し予定や読み込めない予定を{n}件スキップしました。": "Skipped {n} recurring or unreadable events.",
+  "取り込み済みの予定は一覧から除いています。": "Previously imported events are hidden.",
+  "取り込む予定": "Events to import",
+  "追加できる予定がありません。": "There are no new events to import.",
+  "予定を{n}件取り込みました。": "Imported {n} events.",
+
+  "項目ごとに選ぶ": "Choose individual items",
+  "{name} {n}件": "{name} ({n})",
+  "削除するデータ：{items}。この操作は取り消せません。": "Delete {items}? This action cannot be undone.",
+  "選択したデータを削除しました。": "The selected data was deleted.",
+  "残したい種類や項目はチェックを外してください。削除した人やタグなどへの紐づけも外れます。": "Uncheck any types or items you want to keep. References to deleted people, tags and other items will be removed.",
+  "削除するデータ": "Data to delete",
+  "選択したデータを削除": "Delete selected data",
+
   "前後のつながりは previousEntryId、似た話題は双方の relatedEntryIds、話者は speaker の kind を self にして保存してください。entries、topics、その他の配列を含む完全なJSONを返し、分割した話題と新規タグだけに新しいIDを付けてください。": "Use previousEntryId for sequence links, relatedEntryIds on both entries for similar topics, and speaker.kind = self for missing speakers. Return the complete JSON with entries, topics and the other arrays. Assign new IDs only to split topics and new tags.",
   "設定の「バックアップから読み込む」で整理済みJSONを選び、「今のデータを置き換える」で読み込みます。話題・タグ・つながりを確認し、元に戻したい場合は保管しておいた元のバックアップで置き換えます。": "In Settings → Backup, choose Restore from backup, select the organized JSON and choose Replace current data. Check your topics, tags and links. Use your original backup to restore if needed.",
   "整理済みファイルを取り込む": "Import the organized file",

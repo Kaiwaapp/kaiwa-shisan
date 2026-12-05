@@ -5,6 +5,7 @@ import { Store, folderPath } from './store';
 import { IdbRepository } from './idbRepository';
 import { nameMatches, searchEntries, sortEntriesBy, sortNames, statsBy } from './search';
 import { parseBackup, toBackup } from './backup';
+import { readCalendar } from './calendarImport';
 import { entryHasPerson, entryLabel, entryPreview } from './types';
 
 let n = 0;
@@ -15,6 +16,38 @@ const fresh = async () => {
 };
 
 describe('Store', () => {
+  it('一括削除で個別に外した記録を保持し、削除された参照だけを取り除く', async () => {
+    const store = await fresh();
+    const keep = await store.addPerson('残す人');
+    const remove = await store.addPerson('消す人');
+    const input = { personIds: [keep.id, remove.id], topicIds: [], talkedOn: '2026-12-05' };
+    const earlier = await store.saveEntry({ ...input, text: '消す話題' });
+    const later = await store.saveEntry({ ...input, text: '残す話題', previousEntryId: earlier.id, relatedEntryIds: [earlier.id] });
+    await store.clearSelected({ entries: [earlier.id], people: [remove.id] });
+    expect(store.snapshot.people.map(({ id }) => id)).toEqual([keep.id]);
+    expect(store.snapshot.entries).toHaveLength(1);
+    const remaining = store.snapshot.entries[0];
+    expect(remaining.id).toBe(later.id);
+    expect(remaining.personIds).toEqual([keep.id]);
+    expect(remaining.previousEntryId).toBeUndefined();
+    expect(remaining.relatedEntryIds).toEqual([]);
+  });
+
+  it('終日予定を解析し、繰り返しをスキップして、同じ予定の再取り込みを防ぐ', async () => {
+    const file = [
+      'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:one', 'DTSTART;VALUE=DATE:20261205', 'DTEND;VALUE=DATE:20261206',
+      'SUMMARY:予定\\,メモ', 'DESCRIPTION:1行目\\n2行目', 'END:VEVENT', 'BEGIN:VEVENT', 'UID:weekly',
+      'DTSTART:20261206T120000', 'RRULE:FREQ=WEEKLY', 'END:VEVENT', 'END:VCALENDAR',
+    ].join('\r\n');
+    const { drafts, skipped } = readCalendar(file);
+    expect(skipped).toBe(1);
+    expect(drafts).toEqual([{ title: '予定,メモ', date: '2026-12-05', memo: '1行目\n2行目', calendarKey: 'one' }]);
+    const store = await fresh();
+    expect(await store.importCalendarEvents(drafts)).toBe(1);
+    expect(await store.importCalendarEvents(drafts)).toBe(0);
+    expect(store.snapshot.events).toHaveLength(1);
+  });
+
   it('会話練習のメモだけを追記し、同じメモの再保存や削除済み話題への保存を防ぐ', async () => {
     const store = await fresh();
     const entry = await store.saveEntry({
