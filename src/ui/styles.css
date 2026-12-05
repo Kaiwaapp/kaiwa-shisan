@@ -879,6 +879,41 @@ html.kb-open .ad-banner { display: none; }
 .entry-image-add .icon { width: 16px; height: 16px; flex: none; }
 
 .thread-index .row-item { width: 100%; text-align: start; }
+.thread-row-label { min-width: 0; }
+.thread-row-label > span { display: block; }
+.thread-related { flex: none; min-width: 0; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.thread-related h2 { margin: 0 0 6px; font-size: 15px; }
+.thread-related-list {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 2px 2px 6px;
+  margin: 0;
+}
+.thread-related-list > li { flex: 0 0 min(76%, 260px); min-width: 0; }
+.thread-related-card {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: start;
+  cursor: pointer;
+}
+.thread-related-card:active { background: var(--bg); }
+.thread-related-card strong,
+.thread-related-card span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.thread-related-card span { color: var(--muted); font-size: 13px; }
+
 
 .bulk-tag-choices { max-height: 12rem; overflow: auto; }
 
