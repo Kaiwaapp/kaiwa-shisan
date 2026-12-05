@@ -103,12 +103,21 @@ export function ThreadTopicPicker({ label, exclude, unlinked = false, onPick }: 
   </div>;
 }
 
+function relatedThreadEntries(thread: Entry[], byId: ReadonlyMap<ID, Entry>) {
+  const inside = new Set(thread.map((entry) => entry.id));
+  const ids = new Set(thread.flatMap((entry) => entry.relatedEntryIds ?? []));
+  return [...ids].flatMap((id) => {
+    const entry = byId.get(id);
+    return entry && !inside.has(id) ? [entry] : [];
+  });
+}
+
 export function ThreadListScreen() {
   const { entries } = useData();
   const [creating, setCreating] = useState(false);
   const threads = useMemo(() => {
     const byId = new Map(entries.map((entry) => [entry.id, entry]));
-    const groups = new Map<ID, { root: Entry; recent: Entry; count: number }>();
+    const groups = new Map<ID, { root: Entry; recent: Entry; members: Entry[] }>();
     const roots = new Map<ID, Entry>();
     for (const entry of entries) {
       let root = entry;
@@ -121,14 +130,16 @@ export function ThreadListScreen() {
       }
       visited.forEach((id) => roots.set(id, root));
       const group = groups.get(root.id);
-      if (!group) groups.set(root.id, { root, recent: entry, count: 1 });
+      if (!group) groups.set(root.id, { root, recent: entry, members: [entry] });
       else {
-        group.count += 1;
+        group.members.push(entry);
         if (entry.talkedOn > group.recent.talkedOn ||
           (entry.talkedOn === group.recent.talkedOn && entry.createdAt > group.recent.createdAt)) group.recent = entry;
       }
     }
-    return [...groups.values()].filter(({ count }) => count > 1)
+    return [...groups.values()].map(({ root, recent, members }) => ({
+      root, recent, count: members.length, relatedCount: relatedThreadEntries(members, byId).length,
+    })).filter(({ count, relatedCount }) => count > 1 || relatedCount > 0)
       .sort((a, b) => b.recent.talkedOn.localeCompare(a.recent.talkedOn) || b.recent.createdAt - a.recent.createdAt);
   }, [entries]);
   return <div className="screen">
@@ -144,10 +155,13 @@ export function ThreadListScreen() {
       </div>
     </Sheet>}
     {threads.length ? <ul className="rows thread-index">
-      {threads.map(({ root, recent, count }) => <li key={root.id}>
+      {threads.map(({ root, recent, count, relatedCount }) => <li key={root.id}>
         <button className="row-item" type="button" onClick={() => go('/thread/' + encodeURIComponent(root.id))}>
-          <span className="name">{entryLabel(root)}</span>
-          <span className="sub">{t('{n}件', { n: count })} · {formatDate(recent.talkedOn)}</span>
+          <span className="thread-row-label">
+            <span className="name">{entryLabel(root) || t('（本文なし）')}</span>
+            {relatedCount > 0 && <span className="sub">{t('似た話題')} · {t('{n}件', { n: relatedCount })}</span>}
+          </span>
+          <span className="sub">{count > 1 && <>{t('{n}件', { n: count })} · </>}{formatDate(recent.talkedOn)}</span>
           <span className="chev" aria-hidden="true">›</span>
         </button>
       </li>)}
@@ -158,6 +172,7 @@ export function ThreadListScreen() {
 export function ThreadScreen({ id }: { id: ID }) {
   const { entries, people } = useData();
   const thread = useMemo(() => conversationThread(entries, id), [entries, id]);
+  const related = useMemo(() => relatedThreadEntries(thread, new Map(entries.map((entry) => [entry.id, entry]))), [thread, entries]);
   const [attaching, setAttaching] = useState(false);
   const excluded = useMemo(() => new Set(thread.map((entry) => entry.id)), [thread]);
   const viewport = useRef<HTMLDivElement>(null);
@@ -170,6 +185,17 @@ export function ThreadScreen({ id }: { id: ID }) {
   return (
     <div className="screen thread-screen">
       <Header title={t('会話のスレッド')} left={<button className="link" onClick={() => back('/edit/' + encodeURIComponent(id))}>{t('‹ 戻る')}</button>} />
+      {related.length > 0 && <section className="thread-related" aria-labelledby="thread-related-title">
+        <h2 id="thread-related-title">{t('似た話題')} <span className="muted small">{t('{n}件', { n: related.length })}</span></h2>
+        <ul className="thread-related-list">
+          {related.map((entry) => <li key={entry.id}>
+            <button className="thread-related-card" type="button" onClick={() => go('/thread/' + encodeURIComponent(entry.id))}>
+              <strong>{entryLabel(entry) || t('（本文なし）')}</strong>
+              {entry.title?.trim() && entry.text.trim() && <span>{entry.text}</span>}
+            </button>
+          </li>)}
+        </ul>
+      </section>}
       {thread.length > 0 ? <>
         <div className="thread-viewport" ref={viewport} tabIndex={0} aria-label={t('会話のスレッド')}>
           <ThreadTimeline entries={thread} people={people} currentId={id} onOpen={(entryId) => go('/edit/' + encodeURIComponent(entryId))} />
