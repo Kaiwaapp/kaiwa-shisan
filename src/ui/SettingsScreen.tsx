@@ -1,3 +1,5 @@
+import { entryLabel } from '../core/types';
+import type { DeleteCategory, DeletionSelection } from '../core/repository';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { diffSince, readBackup, type BackupKind, type ParsedBackup } from '../core/backup';
 import { back, go, useData, useRoute, useStore } from './hooks';
@@ -241,25 +243,46 @@ export function DeleteDataScreen() {
   useEffect(() => {
     if (status === 'done' || status === 'error') outcome.current?.focus();
   }, [status]);
-  const counts = [
-    ['話題', data.entries.length],
-    ['最近削除した項目', store.trash.length],
-    ['人', data.people.length],
-    ['タグ', data.topics.length],
-    ['フォルダ', data.folders.length],
-    ['グループ', data.groups.length],
-    ['予定', data.events?.length ?? 0],
-    ['ToDo', data.todos?.length ?? 0],
-    ['取り込み待ちの録音・文字起こし', jobs.length],
+  const categories = [
+    ['entries', '話題', data.entries.map((entry) => ({ id: entry.id, label: entryLabel(entry) }))],
+    ['trash', '最近削除した項目', store.trash.map((entry) => ({ id: entry.id, label: entryLabel(entry) }))],
+    ['people', '人', data.people.map(({ id, name }) => ({ id, label: name }))],
+    ['topics', 'タグ', data.topics.map(({ id, name }) => ({ id, label: name }))],
+    ['folders', 'フォルダ', data.folders.map(({ id, name }) => ({ id, label: name }))],
+    ['groups', 'グループ', data.groups.map(({ id, name }) => ({ id, label: name }))],
+    ['events', '予定', (data.events ?? []).map(({ id, title, date }) => ({ id, label: date + ' ' + title }))],
+    ['todos', 'ToDo', (data.todos ?? []).map(({ id, text }) => ({ id, label: text }))],
+    ['voiceJobs', '取り込み待ちの録音・文字起こし', jobs.map(({ id, title }) => ({ id, label: title }))],
   ] as const;
-  const total = counts.reduce((sum, [, count]) => sum + count, 0);
+  const [excluded, setExcluded] = useState<DeletionSelection>({});
+  const selections = categories.map(([key, label, items]) => ({
+    key, label, items, selected: items.filter(({ id }) => !excluded[key]?.includes(id)),
+  }));
+  const total = selections.reduce((sum, { selected }) => sum + selected.length, 0);
+  const all = selections.every(({ items, selected }) => items.length === selected.length);
+  const toggle = (key: DeleteCategory, ids: string[], checked: boolean) => {
+    setExcluded((old) => {
+      const next = new Set(old[key]);
+      for (const id of ids) {
+        if (checked) next.delete(id);
+        else next.add(id);
+      }
+      return { ...old, [key]: [...next] };
+    });
+    setStatus('idle');
+  };
+  const [removedAll, setRemovedAll] = useState(false);
 
   const remove = async () => {
-    if (deleting.current || !total || !confirm(t('ゴミ箱にあるものも含め、{n}件の記録、取り込み中の録音、添付画像を完全に削除します。この操作は取り消せません。削除しますか？', { n: total }))) return;
+    if (deleting.current || !total) return;
+    const names = selections.filter(({ selected }) => selected.length).map(({ label, selected }) => t('{name} {n}件', { name: t(label), n: selected.length })).join('、');
+    if (!confirm(t('削除するデータ：{items}。この操作は取り消せません。', { items: names }))) return;
     deleting.current = true;
     setStatus('deleting');
     try {
-      await store.clearAll();
+      if (all) await store.clearAll();
+      else await store.clearSelected(Object.fromEntries(selections.map(({ key, selected }) => [key, selected.map(({ id }) => id)])));
+      setRemovedAll(all);
       setStatus('done');
     } catch {
       setStatus('error');
@@ -271,23 +294,41 @@ export function DeleteDataScreen() {
   return (
     <SettingsSub title={t('データの一括削除')}>
       {status === 'done' && <div className="panel" ref={outcome} tabIndex={-1} role="status">
-        <p className="notice">{t('すべての記録を削除しました。')}</p>
+        <p className="notice">{t(removedAll ? 'すべての記録を削除しました。' : '選択したデータを削除しました。')}</p>
       </div>}
       {status === 'error' && <div className="panel" ref={outcome} tabIndex={-1} role="alert">
         <p className="ai-msg error">{t('削除できませんでした。もう一度お試しください。')}</p>
       </div>}
-      <p className="muted">{t('この端末に保存した記録、取り込み中の録音、添付画像をすべて削除します。必要なデータは先にバックアップしてください。')}</p>
-      <ul className="rows">
-        {counts.map(([label, count]) => (
-          <li className="row-item" key={label}>
-            <span className="name">{t(label)}</span>
-            <span className="sub">{count.toLocaleString(locale())}</span>
-          </li>
-        ))}
-      </ul>
+      <p className="muted">{t('残したい種類や項目はチェックを外してください。削除した人やタグなどへの紐づけも外れます。')}</p>
+      <fieldset className="choice-field" disabled={status === 'deleting'}>
+        <legend>{t('削除するデータ')}</legend>
+        <ul className="rows">
+          {selections.map(({ key, label, items, selected }) => (
+            <li key={key} className="bulk-category">
+              <label className="bulk-choice">
+                <input type="checkbox" disabled={!items.length} checked={items.length > 0 && selected.length === items.length}
+                  ref={(input) => { if (input) input.indeterminate = selected.length > 0 && selected.length < items.length; }}
+                  onChange={(event) => toggle(key, items.map(({ id }) => id), event.currentTarget.checked)} />
+                <span>{t(label)}</span>
+                <span className="sub">{selected.length} / {items.length}</span>
+              </label>
+              {items.length > 0 && <details className="delete-items">
+                <summary>{t('項目ごとに選ぶ')}</summary>
+                <ul>
+                  {items.map(({ id, label }) => <li key={id}><label className="bulk-choice">
+                    <input type="checkbox" checked={!excluded[key]?.includes(id)}
+                      onChange={(event) => toggle(key, [id], event.currentTarget.checked)} />
+                    <span>{label || t('（本文なし）')}</span>
+                  </label></li>)}
+                </ul>
+              </details>}
+            </li>
+          ))}
+        </ul>
+      </fieldset>
       <button className="btn block" disabled={status === 'deleting'} onClick={() => go('/settings/backup')}>{t('バックアップを開く')}</button>
       <button className="btn danger block" disabled={!total || status === 'deleting'} onClick={remove}>
-        {status === 'deleting' ? t('削除中…') : t('すべての記録を削除')}
+        {status === 'deleting' ? t('削除中…') : t(all ? 'すべての記録を削除' : '選択したデータを削除')}
       </button>
     </SettingsSub>
   );

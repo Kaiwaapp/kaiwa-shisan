@@ -2,7 +2,7 @@ import { entryHasPerson, type ID, type TagSource } from './types';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { appleWebKit } from './appleWebkit';
 import type { VoiceJob } from './voiceTypes';
-import type { Repository } from './repository';
+import type { DeleteCategory, DeletionSelection, Repository } from './repository';
 import type { AppData, Entry, EntryImage, Folder, Group, Person, ScheduleEvent, Todo, Topic } from './types';
 
 type StoredVoiceJob = Omit<VoiceJob, 'audio'> & {
@@ -238,6 +238,21 @@ export class IdbRepository implements Repository {
   async putGroup(g: Group) { await this.write((db) => db.put('groups', g)); }
   async deleteGroup(id: string) { await this.write((db) => db.delete('groups', id)); }
   async putEvent(e: ScheduleEvent) { await this.write((db) => db.put('events', e)); }
+  addCalendarEvents(events: ScheduleEvent[]) {
+    return this.write(async (db) => {
+      const tx = db.transaction('events', 'readwrite');
+      const known = new Set((await tx.store.getAll()).map((event) => event.calendarKey));
+      const added: ScheduleEvent[] = [];
+      for (const event of events) {
+        if (known.has(event.calendarKey)) continue;
+        known.add(event.calendarKey);
+        await tx.store.add(event);
+        added.push(event);
+      }
+      await tx.done;
+      return added;
+    });
+  }
   async deleteEvent(id: string) { await this.write((db) => db.delete('events', id)); }
   async putTodo(t: Todo) { await this.write((db) => db.put('todos', t)); }
   async deleteTodo(id: string) { await this.write((db) => db.delete('todos', id)); }
@@ -293,6 +308,86 @@ export class IdbRepository implements Repository {
     return this.run(async (db) => {
       const tx = db.transaction(ALL_STORES, 'readwrite');
       await Promise.all([...ALL_STORES.map((name) => tx.objectStore(name).clear()), tx.done]);
+    });
+  }
+
+  clearSelected(selection: DeletionSelection) {
+    return this.run(async (db) => {
+      const tx = db.transaction(ALL_STORES, 'readwrite');
+      const [entries, people, topics, folders, groups, events, todos, jobs] = await Promise.all([
+        tx.objectStore('entries').getAll(), tx.objectStore('people').getAll(), tx.objectStore('topics').getAll(),
+        tx.objectStore('folders').getAll(), tx.objectStore('groups').getAll(), tx.objectStore('events').getAll(),
+        tx.objectStore('todos').getAll(), tx.objectStore('voiceJobs').getAll(),
+      ]);
+      const now = Date.now();
+      const target = (key: DeleteCategory) => new Set(selection[key]);
+      const live = target('entries'), trash = target('trash');
+      const selectedEntries = entries.filter((entry) => (entry.deletedAt ? trash : live).has(entry.id));
+      const deletedIds = new Set(selectedEntries.map((entry) => entry.id));
+      const personIds = target('people'), groupIds = target('groups'), folderIds = target('folders'), topicIds = target('topics');
+      const eventIds = target('events'), todoIds = target('todos'), jobIds = target('voiceJobs');
+      const strip = (ids: ID[] | undefined, removed: ReadonlySet<ID>) =>
+        ids?.some((id) => removed.has(id)) ? ids.filter((id) => !removed.has(id)) : ids;
+      const stripAttendees = <T extends { personIds: ID[]; groupIds?: ID[]; updatedAt: number }>(item: T): T => {
+        const people = strip(item.personIds, personIds)!;
+        const groups = strip(item.groupIds, groupIds);
+        return people === item.personIds && groups === item.groupIds ? item
+          : { ...item, personIds: people, groupIds: groups, updatedAt: now };
+      };
+      const keptEntries = entries.filter(({ id }) => !deletedIds.has(id));
+      const updatedEntries = keptEntries.map((entry) => {
+        const next = stripAttendees(entry);
+        const previous = entry.previousEntryId && deletedIds.has(entry.previousEntryId) ? undefined : entry.previousEntryId;
+        const related = strip(entry.relatedEntryIds, deletedIds);
+        const speaker = entry.speaker?.kind === 'person' && personIds.has(entry.speaker.id) ? undefined : entry.speaker;
+        const excluded = strip(entry.excludedPersonIds, personIds);
+        const folder = entry.folderId && folderIds.has(entry.folderId) ? null : entry.folderId;
+        const topics = entry.topics.some((tag) => topicIds.has(tag.topicId)) ? entry.topics.filter((tag) => !topicIds.has(tag.topicId)) : entry.topics;
+        if (previous === entry.previousEntryId && related === entry.relatedEntryIds && speaker === entry.speaker
+          && excluded === entry.excludedPersonIds && folder === entry.folderId && topics === entry.topics) return next;
+        return { ...next, previousEntryId: previous, relatedEntryIds: related, speaker, excludedPersonIds: excluded,
+          folderId: folder, topics, updatedAt: now };
+      });
+      const kept = <T extends { id: ID }>(items: T[], removed: ReadonlySet<ID>) => items.filter(({ id }) => !removed.has(id));
+      const keptPeople = kept(people, personIds), keptTopics = kept(topics, topicIds), keptFolders = kept(folders, folderIds);
+      const keptEvents = kept(events, eventIds), keptTodos = kept(todos, todoIds);
+      const updatedPeople = keptPeople.map((person) => {
+        const groups = strip(person.groupIds, groupIds);
+        const folder = person.folderId && folderIds.has(person.folderId) ? null : person.folderId;
+        return groups === person.groupIds && folder === person.folderId ? person
+          : { ...person, groupIds: groups, folderId: folder, updatedAt: now };
+      });
+      const updatedTopics = keptTopics.map((topic) =>
+        topic.folderId && folderIds.has(topic.folderId) ? { ...topic, folderId: null, updatedAt: now } : topic);
+      const updatedFolders = keptFolders.map((folder) =>
+        folder.parentId && folderIds.has(folder.parentId) ? { ...folder, parentId: null, updatedAt: now } : folder);
+      const updatedEvents = keptEvents.map(stripAttendees), updatedTodos = keptTodos.map(stripAttendees);
+      const attachments = new Set(keptEntries.flatMap((entry) => entry.imageIds ?? []));
+      const unused = new Set(selectedEntries.flatMap((entry) => entry.imageIds ?? []).filter((id) => !attachments.has(id)));
+      const changed = <T>(before: T[], after: T[]) => after.filter((item, index) => item !== before[index]);
+      const queue = tx.objectStore('voiceJobs');
+      await Promise.all([
+        ...selectedEntries.map(({ id }) => tx.objectStore('entries').delete(id)),
+        ...[...personIds].map((id) => tx.objectStore('people').delete(id)),
+        ...[...topicIds].map((id) => tx.objectStore('topics').delete(id)),
+        ...[...folderIds].map((id) => tx.objectStore('folders').delete(id)),
+        ...[...groupIds].map((id) => tx.objectStore('groups').delete(id)),
+        ...[...eventIds].map((id) => tx.objectStore('events').delete(id)),
+        ...[...todoIds].map((id) => tx.objectStore('todos').delete(id)),
+        ...[...jobIds].map((id) => queue.delete(id)),
+        ...changed(keptEntries, updatedEntries).map((entry) => tx.objectStore('entries').put(entry)),
+        ...changed(keptPeople, updatedPeople).map((person) => tx.objectStore('people').put(person)),
+        ...changed(keptTopics, updatedTopics).map((topic) => tx.objectStore('topics').put(topic)),
+        ...changed(keptFolders, updatedFolders).map((folder) => tx.objectStore('folders').put(folder)),
+        ...changed(keptEvents, updatedEvents).map((event) => tx.objectStore('events').put(event)),
+        ...changed(keptTodos, updatedTodos).map((todo) => tx.objectStore('todos').put(todo)),
+        ...[...unused].map((id) => tx.objectStore('images').delete(id)),
+        ...jobs.filter((job) => !jobIds.has(job.id) && job.personId && personIds.has(job.personId))
+          .map((job) => queue.put({ ...job, personId: undefined })),
+        tx.done,
+      ]);
+      return { entries: updatedEntries, people: updatedPeople, topics: updatedTopics,
+        folders: updatedFolders, groups: kept(groups, groupIds), events: updatedEvents, todos: updatedTodos };
     });
   }
 

@@ -945,3 +945,14 @@ html.kb-open .ad-banner { display: none; }
 .thread-topic-results { max-height: 42dvh; overflow: auto; }
 .thread-topic-results .row-item { min-height: 44px; }
 .thread-footer.form { gap: 4px; }
+
+
+.bulk-category { padding: 8px 12px; }
+.bulk-category + .bulk-category { border-top: 1px solid var(--line); }
+.bulk-choice { display: flex; align-items: center; gap: 10px; min-height: 42px; overflow-wrap: anywhere; }
+.bulk-choice input { flex: none; }
+.bulk-choice .sub { margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
+.delete-items { padding-inline-start: 26px; }
+.delete-items summary { min-height: 36px; color: var(--accent); cursor: pointer; }
+.delete-items ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
+.delete-items li + li { border-top: 1px solid var(--line); }

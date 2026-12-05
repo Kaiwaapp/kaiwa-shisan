@@ -197,6 +197,7 @@ export type EventAlarm = 'start' | '1h' | '1d';
 
 /** 予定1件。人(複数)・グループに紐づけられる */
 export interface ScheduleEvent {
+  calendarKey?: string;
   id: ID;
   title: string;
   /** 日付 (YYYY-MM-DD) */

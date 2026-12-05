@@ -136,6 +136,7 @@ export function ScheduleScreen({ todo }: { todo?: boolean }) {
       )}
       {todo ? <TodoView /> : <>
         <ScheduleView events={events} todos={feat.todo ? data.todos : undefined} newHref="/event/new" />
+        <button className="link small-link schedule-note" type="button" onClick={() => go('/schedule/import')}>{t('カレンダーから取り込む')}</button>
         <p className="muted small schedule-note">{t('「カレンダーへ」で、これからの予定をiPhoneなどのカレンダーに追加できます（.icsファイル）。')}</p>
       </>}
     </div>

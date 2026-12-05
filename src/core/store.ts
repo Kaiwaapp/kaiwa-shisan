@@ -1,7 +1,8 @@
+import type { CalendarDraft } from './calendarImport';
 import type { TagSource } from './types';
 import { threadDescendants } from './conversationThread';
 import type { ImportDraft } from './importers';
-import type { Repository } from './repository';
+import type { DeletionSelection, Repository } from './repository';
 import { applyIncremental, mergeData, type ParsedBackup } from './backup';
 import { entryHasPerson, newId, type AppData, type Entry, type EntryImage, type EntrySpeaker, type Folder, type FolderScope, type Group, type ID, type Person, type ScheduleEvent, type Todo, type Topic, mergeProfiles } from './types';
 import { normalize, reorderValues } from './search';
@@ -457,6 +458,7 @@ export class Store {
     const time = input.time || undefined;
     const ev: ScheduleEvent = {
       id: prev?.id ?? newId(),
+      ...(prev?.calendarKey ? { calendarKey: prev.calendarKey } : {}),
       title: input.title.trim(),
       date: input.date,
       ...(time ? { time } : {}),
@@ -473,6 +475,15 @@ export class Store {
     const rest = this.data.events!.filter((e) => e.id !== ev.id);
     this.set({ ...this.data, events: [...rest, ev] });
     return ev;
+  }
+
+  async importCalendarEvents(drafts: CalendarDraft[]) {
+    const now = Date.now();
+    const added = await this.repo.addCalendarEvents(drafts.map((draft) => ({
+      ...draft, id: newId(), personIds: [], createdAt: now, updatedAt: now,
+    })));
+    if (added.length) this.set({ ...this.data, events: [...(this.data.events ?? []), ...added] });
+    return added.length;
   }
 
   async deleteEvent(id: ID) {
@@ -1091,6 +1102,10 @@ export class Store {
   async clearAll() {
     await this.repo.clearAll();
     this.set({ entries: [], people: [], topics: [], folders: [], groups: [], events: [], todos: [] });
+  }
+
+  async clearSelected(selection: DeletionSelection) {
+    this.set(await this.repo.clearSelected(selection));
   }
 
   // ---- バックアップ ----
