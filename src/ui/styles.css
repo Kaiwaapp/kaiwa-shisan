@@ -881,7 +881,7 @@ html.kb-open .ad-banner { display: none; }
 .thread-index .row-item { width: 100%; text-align: start; }
 .thread-row-label { min-width: 0; }
 .thread-row-label > span { display: block; }
-.thread-related { flex: none; min-width: 0; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.thread-related { min-width: 0; padding-block: 0 10px; }
 .thread-related h2 { margin: 0 0 6px; font-size: 15px; }
 .thread-related-list {
   list-style: none;
