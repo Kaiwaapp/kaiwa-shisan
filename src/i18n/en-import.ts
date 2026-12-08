@@ -1,5 +1,8 @@
 /** 取り込み画面の英訳。画面と一緒に遅延読み込みされる */
 const enImport: Record<string, string> = {
+  "話題の前後のつながりも保存する": "Save links between consecutive topics",
+  "前の話題が取り込み対象にないため、つながりは保存されません。": "The previous topic is unavailable, so this link will not be saved.",
+  "実際に前後につながる返信を保存するときは、古い順に並べ、previousDraftに直前の話題の配列内の番号（先頭は1）を入れてください。別々の返信候補はつなげないでください。保存済みの話題の続きなら、渡した記録のentryIdをpreviousEntryIdにそのまま入れてください。どちらも該当しなければ省略し、IDは作らないでください。": "Order consecutive replies from oldest to newest. Put the preceding topic’s position in the array (starting at 1) in previousDraft. Do not connect alternative replies. If a reply follows an existing topic, copy its entryId from the supplied records into previousEntryId. Omit the fields if no link applies and do not invent IDs.",
   "返信の相談、話題の検索、保存など、チャットAIに頼みたい工程を選べます。": "Choose which steps to ask the chat AI to handle, such as drafting, searching, or saving.",
   "1. チャットAIに返信を相談する": "1. Ask chat AI to draft a reply",
   "2. 保存済みの話題を探す（{n}件）": "2. Search saved topics ({n})",

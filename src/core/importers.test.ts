@@ -21,6 +21,23 @@ const LINE_IOS = `[LINE] 山田花子とのトーク履歴
 08:11\tキキ\t[写真]
 `;
 
+it('返信を保存済みの話題と選択した取り込み話題につなぐ', async () => {
+  const store = new Store(new IdbRepository('reply-thread-import'));
+  await store.init();
+  const existing = await store.saveEntry({ text: '保存済み', personIds: [], topicIds: [], talkedOn: '2026-12-08' });
+  const drafts = parseReplyDrafts(JSON.stringify([
+    { text: '一つ目', previousEntryId: existing.id },
+    { text: '二つ目', previousDraft: 1 },
+    { text: '除外した話題', previousDraft: 3 },
+    { text: '除外した話題の続き', previousDraft: 3 },
+    { text: '不明なID', previousEntryId: 'unknown' },
+  ]));
+  expect(drafts[2].previous).toBeUndefined();
+  const { entryIds } = await store.importDrafts(drafts.filter((_, index) => index !== 2), { id: null });
+  expect(entryIds.map((id) => store.snapshot.entries.find((entry) => entry.id === id)?.previousEntryId))
+    .toEqual([existing.id, entryIds[0], undefined, undefined]);
+});
+
 describe('テキストの取り込み', () => {
   it('空行・===・区切らないで分けられる', () => {
     const raw = 'A1\nA2\n\n\nB1\n===\nC1';

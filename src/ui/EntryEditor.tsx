@@ -59,7 +59,9 @@ export function EntryEditor({ id, afterSave, initialPerson, initialTopic, initia
   const showMemo = feat.memo || !!initialReply?.memo;
   const existing = id ? data.entries.find((e) => e.id === id) : undefined;
   const [speaker, setSpeaker] = useState<EntrySpeaker | null>(existing ? existing.speaker ?? null : { kind: 'self' });
-  const initialPreviousEntry = data.entries.find((entry) => entry.id === initialPrevious);
+  const replyPrevious = initialReply?.previous;
+  const initialPreviousEntry = data.entries.find((entry) => entry.id ===
+    (initialPrevious ?? (replyPrevious && 'entryId' in replyPrevious ? replyPrevious.entryId : undefined)));
   const [previousId, setPreviousId] = useState<ID | null>(existing?.previousEntryId ?? initialPreviousEntry?.id ?? null);
   const [initialRelated] = useState(() => existing?.relatedEntryIds ?? []);
   const [relatedIds, setRelatedIds] = useState(initialRelated);
@@ -438,7 +440,7 @@ export function EntryEditor({ id, afterSave, initialPerson, initialTopic, initia
             )}
           </div>
         </details>}
-        <EntryThread openInitially={!!initialPrevious} entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
+        <EntryThread openInitially={!!initialPreviousEntry} entries={data.entries} people={data.people} id={id} previousId={previousId} previousReply={previousReply}
           draft={{ title, text, speaker: speaker ?? undefined, talkedOn }}
           onPrevious={(previous) => {
             if (previous !== previousId) setPreviousReply('');

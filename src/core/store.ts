@@ -881,7 +881,7 @@ export class Store {
    * 取り消し用に、新しく作ったもののIDを返す。
    */
   async importDrafts(
-    drafts: (Omit<ImportDraft, 'key' | 'include'> & { aiTopics?: boolean })[],
+    drafts: (Omit<ImportDraft, 'key' | 'include'> & { key?: string; aiTopics?: boolean })[],
     folder: { id: ID | null } | { newName: string; parentId: ID | null },
   ): Promise<ImportResult> {
     const now = Date.now();
@@ -935,11 +935,17 @@ export class Store {
       }
       return tp.id;
     };
+    const savedIds = new Set(this.data.entries.map(({ id }) => id));
+    const importedIds = new Map<string, ID>();
     drafts.forEach((d, i) => {
+      const previousEntryId = d.previous && ('draftKey' in d.previous
+        ? importedIds.get(d.previous.draftKey)
+        : savedIds.has(d.previous.entryId) ? d.previous.entryId : undefined);
       const speaker: EntrySpeaker | undefined = d.speaker === 'self' ? { kind: 'self' }
         : d.speaker ? { kind: 'person', id: person(d.speaker.name) } : undefined;
       const e: Entry = {
         id: newId(),
+        ...(previousEntryId ? { previousEntryId } : {}),
         ...(d.title.trim() ? { title: d.title.trim() } : {}),
         text: d.text.trim(),
         ...(speaker ? { speaker } : {}),
@@ -952,6 +958,7 @@ export class Store {
         createdAt: now + i,
         updatedAt: now + i,
       };
+      if (d.key) importedIds.set(d.key, e.id);
       incoming.entries.push(e);
       created.entryIds.push(e.id);
     });
