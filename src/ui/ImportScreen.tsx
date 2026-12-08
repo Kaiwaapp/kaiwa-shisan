@@ -43,7 +43,7 @@ function useImportToggle(key: string, initial = false) {
   return [value === 'on', (on: boolean) => setValue(on ? 'on' : 'off')] as const;
 }
 
-function savedTopicsForPrompt(data: AppData, onlyMyTopics: boolean) {
+function savedTopicsForPrompt(data: AppData, onlyMyTopics: boolean, includeThread: boolean) {
   const people = new Map(data.people.map(({ id, name }) => [id, name]));
   const groups = new Map(data.groups.map(({ id, name }) => [id, name]));
   const tags = new Map(data.topics.map(({ id, name }) => [id, name]));
@@ -51,6 +51,7 @@ function savedTopicsForPrompt(data: AppData, onlyMyTopics: boolean) {
     ids.map((id) => lookup.get(id)).filter((name): name is string => name !== undefined);
   const entries = onlyMyTopics ? data.entries.filter((entry) => entry.speaker?.kind === 'self') : data.entries;
   return entries.map((entry) => ({
+    ...(includeThread ? { entryId: entry.id } : {}),
     title: entry.title ?? '',
     text: entry.text,
     ...(entry.memo ? { memo: entry.memo } : {}),
@@ -81,6 +82,7 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
   const [includeSavedTopics, setIncludeSavedTopics] = useImportToggle('reply:saved-topics');
   const [followUp, setFollowUp] = useImportToggle('reply:follow-up', true);
   const [saveReply, setSaveReply] = useImportToggle('reply:save', true);
+  const [includeThread, setIncludeThread] = useImportToggle('reply:thread');
   const [copyLink, setCopyLink] = useImportToggle('reply:copy-link', true);
   const [onlyMyTopics, setOnlyMyTopics] = useImportToggle('reply:only-my-topics');
   const [searchFit, setSearchFit] = usePref('import:reply:search-fit', String(DEFAULT_TOPIC_SEARCH_FIT));
@@ -129,12 +131,12 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
 
   const replyInput = step === 'input' && source === 'reply' && !preparedTopics;
   const searchTopics = useMemo(() => replyInput && includeSavedTopics
-    ? savedTopicsForPrompt(data, onlyMyTopics) : [], [replyInput, includeSavedTopics, onlyMyTopics, data]);
+    ? savedTopicsForPrompt(data, onlyMyTopics, saveReply && includeThread) : [], [replyInput, includeSavedTopics, onlyMyTopics, saveReply, includeThread, data]);
   const savedTopics = useMemo(() => searchTopics.length ? JSON.stringify(searchTopics) : '', [searchTopics]);
   const replyPrompt = replyInput
     ? makeReplyPrompt(new URL(import.meta.env.BASE_URL, location.origin).href, topics, savedTopics, {
       consult: true, search: includeSavedTopics, searchFit: topicSearchFit(searchFit), followUp, save: saveReply, copyLink,
-      includeKnownTags, includeReadings, includeSituation, allowNewTags, attachHistory: historyMethod === 'file',
+      includeKnownTags, includeReadings, includeSituation, includeThread, allowNewTags, attachHistory: historyMethod === 'file',
     })
     : '';
   const title = step === 'source' || step === 'done' ? t('取り込み') : source === 'reply' ? t(preparedTopics ? '話題の取り込み' : CHAT_AI_LABEL) : source === 'line' ? 'LINE' : isAi(source) ? AI_NAME[source] : t('メモ・テキスト');
@@ -244,6 +246,10 @@ export default function ImportScreen({ directReply, linkedReply, onOpenReply, em
                   <label className="toggle">
                     <input type="checkbox" checked={includeSituation} onChange={(e) => setIncludeSituation(e.target.checked)} />
                     <span>{t('シチュエーションをメモに入れる')}</span>
+                  </label>
+                  <label className="toggle">
+                    <input type="checkbox" checked={includeThread} onChange={(e) => setIncludeThread(e.target.checked)} />
+                    <span>{t('話題の前後のつながりも保存する')}</span>
                   </label>
                   <label className="toggle">
                     <input type="checkbox" checked={allowNewTags} onChange={(e) => setAllowNewTags(e.target.checked)} />
@@ -721,6 +727,18 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, preparedTopic
                   ))}
                 </div>
               </div>
+              {(() => {
+                const previous = base[index].previous;
+                if (!previous) return null;
+                const target = 'draftKey' in previous
+                  ? chosen.find((item) => item.key === previous.draftKey)
+                  : data.entries.find(({ id }) => id === previous.entryId);
+                return <label className="toggle">
+                  <input type="checkbox" checked={!!target && !!d.previous} disabled={!target} onChange={(e) => edit(d.key, { previous: e.target.checked ? previous : undefined })} />
+                  <span>{target ? t('前の話題：{name}', { name: target.title?.trim() || target.text.slice(0, 60) })
+                    : t('前の話題が取り込み対象にないため、つながりは保存されません。')}</span>
+                </label>;
+              })()}
               <label className="field">
                 {t('最初に話した日')}
                 <input type="date" value={d.talkedOn} onChange={(e) => e.target.value && edit(d.key, { talkedOn: e.target.value })} />

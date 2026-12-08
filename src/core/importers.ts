@@ -9,6 +9,7 @@ export interface ImportDraft {
   /** プレビュー内での識別用 */
   key: string;
   include: boolean;
+  previous?: { draftKey: string } | { entryId: string };
   title: string;
   text: string;
   memo?: string;
@@ -52,11 +53,16 @@ export function parseReplyDrafts(raw: string, preparedTopic = false): ImportDraf
   const date = today();
   for (const reply of replies) {
     if (!reply || typeof reply !== 'object') return [];
-    const { title, text, memo, people, tags, talkedOn, speaker } = reply as Record<string, unknown>;
+    const { title, text, memo, people, tags, talkedOn, speaker, previousDraft, previousEntryId } = reply as Record<string, unknown>;
     if (typeof text !== 'string' || !text.trim()) return [];
     const persons = readNames(people);
     const topics = readNames(tags, true);
+    const previous = typeof previousDraft === 'number' && Number.isInteger(previousDraft)
+      && previousDraft >= 1 && previousDraft <= drafts.length
+      ? { draftKey: drafts[previousDraft - 1].key }
+      : typeof previousEntryId === 'string' && previousEntryId.trim() ? { entryId: previousEntryId.trim() } : undefined;
     drafts.push({
+      ...(previous ? { previous } : {}),
       key: `reply-${drafts.length}`,
       include: true,
       title: typeof title === 'string' ? title.trim() : '',

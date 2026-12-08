@@ -15,6 +15,7 @@ export interface ReplyPromptOptions {
   allowNewTags: boolean;
   attachHistory: boolean;
   searchFit?: number;
+  includeThread?: boolean;
 }
 
 export function makeReplyPrompt(baseUrl: string, topics: { name: string }[], history: string, options: ReplyPromptOptions) {
@@ -43,8 +44,11 @@ export function makeReplyPrompt(baseUrl: string, topics: { name: string }[], his
     ? '\n' + t('memoには、どんな場面で使う返信かを1〜2文で要約してください。元の会話は引用せず、状況が不明なら空文字にしてください。textには返信文だけを入れてください。')
     : '';
   const names = includeReadings ? [{ name: '', reading: '' }] : [];
-  const format = [{ title: '', text: '', ...(includeSituation ? { memo: '' } : {}), people: names, tags: names }];
-  const prompt = instruction + readings + situation + '\n' + JSON.stringify(format);
+  const thread = options.includeThread
+    ? '\n' + t('実際に前後につながる返信を保存するときは、古い順に並べ、previousDraftに直前の話題の配列内の番号（先頭は1）を入れてください。別々の返信候補はつなげないでください。保存済みの話題の続きなら、渡した記録のentryIdをpreviousEntryIdにそのまま入れてください。どちらも該当しなければ省略し、IDは作らないでください。')
+    : '';
+  const format = [{ title: '', text: '', ...(includeSituation ? { memo: '' } : {}), people: names, tags: names, ...(options.includeThread ? { previousDraft: null, previousEntryId: null } : {}) }];
+  const prompt = instruction + readings + situation + thread + '\n' + JSON.stringify(format);
   const tags = includeKnownTags ? [...new Set(topics.map(({ name }) => name))] : [];
   let hints = '';
   if (tags.length) {
