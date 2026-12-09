@@ -251,7 +251,7 @@ function ThreadTimeline({ entries, people, currentId, onOpen }: {
         {parent && prior?.id !== parent.id && (
           <p className="thread-divider">{t('前の話題：{name}', { name: entryLabel(parent) })}</p>
         )}
-        {parent && entry.previousReply?.trim() && (
+        {entry.previousReply?.trim() && (
           <div className="thread-message">
             <span className="thread-speaker">{t('相手の返信')}</span>
             <div className="thread-bubble"><p>{entry.previousReply}</p></div>
