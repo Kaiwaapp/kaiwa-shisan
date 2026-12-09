@@ -419,6 +419,8 @@ const en: Record<string, string> = {
   'チャットAIが返した返信案を読み、使いたい文を選ぶ。': 'Read the reply suggestions from the chat AI and choose what you want to use.',
   '会話のスレッド': 'Conversation thread',
   '相手の返信': 'Their reply',
+  '会話ビュー': 'Conversation',
+  '以前の話題を表示': 'Show older topics',
   '前の話題：{name}': 'Previous topic: {name}',
   '前の話題を変更': 'Change previous topic',
   '前の話題を選ぶ': 'Choose previous topic',

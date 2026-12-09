@@ -26,6 +26,7 @@ import { GroupBar, GroupToggles, groupHref, groupsOf } from './groups';
 import { RelationBadge, RelationBar, RelationPicker } from './RelationParts';
 import { EntryCalendar, PersonSchedule, PersonTodos } from './schedule';
 import { SegmentedControl } from './SegmentedControl';
+import { PersonConversation } from './EntryThread';
 import { LinkExistingEntries } from './LinkExistingEntries';
 
 function ReplyImportShortcut() {
@@ -633,6 +634,7 @@ export function PersonScreen({ id, openOcr }: { id: ID; openOcr?: boolean }) {
   // 入力中は前の結果を出したまま裏で検索し、打鍵を待たせない
   const dq = useDeferredValue(q);
   const [sort, setSort] = usePref<EntrySort>('detailSort', 'newest');
+  const [entryView, setEntryView] = usePref<'list' | 'thread'>('person-entry-view', 'list');
   const [topicFilter, setTopicFilter] = useState<ID | null>(null);
   const [preferredTab, setTab] = usePref<'profile' | 'entries' | 'schedule' | 'settings'>('person-detail-tab', 'profile');
   const [ocrEntry, setOcrEntry] = useState(!!openOcr);
@@ -749,7 +751,7 @@ export function PersonScreen({ id, openOcr }: { id: ID; openOcr?: boolean }) {
         {mine.length > 1 && (
           <div className="toolbar">
             <span className="count">{t('{n}件', { n: shown.length })}</span>
-            <SortSelect value={sort} options={DETAIL_SORTS} onChange={setSort} />
+            {entryView === 'list' && <SortSelect value={sort} options={DETAIL_SORTS} onChange={setSort} />}
           </div>
         )}
         {topicCounts.length > 0 && (
@@ -765,7 +767,11 @@ export function PersonScreen({ id, openOcr }: { id: ID; openOcr?: boolean }) {
             })}
           </div>
         )}
-        <EntryList entries={shown} data={data} hidePersonId={id} empty={mine.length ? t('該当なし') : t('まだ話題がありません')} />
+        {mine.length > 0 && <SegmentedControl label={t('話題の表示形式')} value={entryView} onChange={setEntryView}
+          items={[{ value: 'list', label: t('一覧') }, { value: 'thread', label: t('会話ビュー') }]} />}
+        {entryView === 'thread' && shown.length > 0
+          ? <PersonConversation entries={shown} people={data.people} />
+          : <EntryList entries={shown} data={data} hidePersonId={id} empty={mine.length ? t('該当なし') : t('まだ話題がありません')} />}
       </>}
       {tab === 'schedule' && <><PersonSchedule person={person} />{feat.todo && <PersonTodos person={person} />}</>}
       {(tab === 'profile' || tab === 'entries') && <AddEntryFab to={`/new?person=${id}`} label={t('＋ {name}に話したことを記録', { name: person.name })} />}

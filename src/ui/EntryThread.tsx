@@ -220,10 +220,20 @@ export function ThreadScreen({ id }: { id: ID }) {
   );
 }
 
+export function PersonConversation({ entries, people }: { entries: Entry[]; people: Person[] }) {
+  const chronological = useMemo(() => sortEntriesBy(entries, 'oldest'), [entries]);
+  const [limit, more] = useIncremental(chronological.length);
+  return <>
+    {chronological.length > limit && <button className="link small-link" type="button" onClick={more}>{t("以前の話題を表示")}</button>}
+    <ThreadTimeline entries={chronological.slice(-limit)} people={people}
+      onOpen={(id) => go('/edit/' + encodeURIComponent(id))} />
+  </>;
+}
+
 function ThreadTimeline({ entries, people, currentId, onOpen }: {
   entries: ThreadMessage[];
   people: Person[];
-  currentId: ID;
+  currentId?: ID;
   onOpen?: (id: ID) => void;
 }) {
   const threadById = new Map(entries.map((entry) => [entry.id, entry]));
