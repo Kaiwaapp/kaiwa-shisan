@@ -2,7 +2,7 @@ import { CHAT_AI_LABEL } from './aiTools';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { autoFocusRef } from './focus';
 import { PersonProfileSection } from './profile';
-import { entryHasPerson, entryLabel, type ID } from '../core/types';
+import { entryHasPerson, entryLabel, type AppData, type ID } from '../core/types';
 import {
   ENTRY_SORTS, NAME_SORTS, byManual, lastSeen, nameMatches, normalize, searchEntries, sortEntriesBy, sortNames, statsBy,
   type EntrySort, type NameSort,
@@ -62,10 +62,28 @@ function ThreadShortcut() {
 }
 
 // ---- 話題タブ: iPhoneのメモのように、フォルダと話題が並ぶ(フォルダは入れ子可) ----
+function useUnassignedFilters() {
+  const [noTags, setNoTags] = useState(false);
+  const [noPeople, setNoPeople] = useState(false);
+  const controls = <div className="chips filter" role="group" aria-label={t('話題の絞り込み')}>
+    <button className={`chip topic${noTags ? ' on' : ''}`} type="button" aria-pressed={noTags} onClick={() => setNoTags(!noTags)}>{t('タグなし')}</button>
+    <button className={`chip person${noPeople ? ' on' : ''}`} type="button" aria-pressed={noPeople} onClick={() => setNoPeople(!noPeople)}>{t('人の紐づけなし')}</button>
+  </div>;
+  return { noTags, noPeople, controls };
+}
+
+function unassignedEntries(data: AppData, noTags: boolean, noPeople: boolean) {
+  if (!noTags && !noPeople) return data.entries;
+  return data.entries.filter((entry) => (!noTags || entry.topics.length === 0) &&
+    (!noPeople || (entry.personIds.length === 0 && entry.speaker?.kind !== 'person' &&
+      (!entry.groupIds?.length || !data.people.some((person) => entryHasPerson(entry, person))))));
+}
+
 export function FolderScreen({ folderId }: { folderId: ID | null }) {
   const data = useData();
   const store = useStore();
   const [q, setQ] = useState('');
+  const { noTags, noPeople, controls } = useUnassignedFilters();
   // 入力中は前の結果を出したまま裏で検索し、打鍵を待たせない
   const dq = useDeferredValue(q);
   const [sort, setSort] = usePref<EntrySort>('entrySort', 'newest');
@@ -120,11 +138,12 @@ export function FolderScreen({ folderId }: { folderId: ID | null }) {
   );
   // 検索はこのフォルダ以下すべて(一番上なら全体)が対象
   const results = useMemo(() => {
-    if (!dq.trim()) return null;
+    if (!dq.trim() && !noTags && !noPeople) return null;
     const scope = folderId ? new Set([folderId, ...folderDescendants(folders, folderId)]) : null;
-    const pool = scope ? data.entries.filter((e) => e.folderId && scope.has(e.folderId)) : data.entries;
+    const entries = unassignedEntries(data, noTags, noPeople);
+    const pool = scope ? entries.filter((e) => e.folderId && scope.has(e.folderId)) : entries;
     return sortEntriesBy(searchEntries({ ...data, entries: pool }, dq), sort);
-  }, [dq, data, folders, folderId, sort]);
+  }, [dq, data, folders, folderId, sort, noTags, noPeople]);
 
   if (folderId && !folder) return <Missing />;
   const parent = folder?.parentId ? folders.find((f) => f.id === folder.parentId) : undefined;
@@ -152,6 +171,7 @@ export function FolderScreen({ folderId }: { folderId: ID | null }) {
       ) : (
         <>
           <SearchBox value={q} onChange={setQ} placeholder={folder ? t('「{name}」の中を検索', { name: folder.name }) : t('本文・人・タグで検索')} />
+          {controls}
           {showCalendar ? (
             <>
               <EntryToolbar count={t('{n}件', { n: (results ?? data.entries).length })} sort={sort} onSort={setSort} showReply />
@@ -261,26 +281,28 @@ export function AllEntriesScreen({ fav }: { fav?: boolean }) {
   const { sel } = useInteract();
   const data = useData();
   const [q, setQ] = useState('');
+  const { noTags, noPeople, controls } = useUnassignedFilters();
   // 入力中は前の結果を出したまま裏で検索し、打鍵を待たせない
   const dq = useDeferredValue(q);
   const [sort, setSort] = usePref<EntrySort>('entrySort', 'newest');
   const list = useMemo(() => {
-    const pool = fav ? { ...data, entries: data.entries.filter((e) => e.favorite) } : data;
-    return sortEntriesBy(searchEntries(pool, dq), sort);
-  }, [data, dq, sort, fav]);
+    const entries = unassignedEntries(data, noTags, noPeople);
+    return sortEntriesBy(searchEntries({ ...data, entries: fav ? entries.filter((e) => e.favorite) : entries }, dq), sort);
+  }, [data, dq, sort, fav, noTags, noPeople]);
   return (
     <div className="screen">
       <Header title={fav ? t('★ お気に入りの話題') : t('すべての話題')}
         left={<button className="link" onClick={() => back('/')}>{t('‹ 戻る')}</button>}
         right={!fav && !sel.active && <ThreadShortcut />} />
       <SearchBox value={q} onChange={setQ} placeholder={fav ? t('お気に入りの話題を検索') : t('本文・人・タグで検索（読み仮名も可）')} />
+      {controls}
       <EntryToolbar count={t('{n}件', { n: list.length })} sort={sort} onSort={setSort} showReply={!fav} />
       <EntryList
         entries={list}
         data={data}
         pinSplit={!fav}
-        reorder={sort === 'manual' && !q.trim()}
-        empty={q ? t('見つかりませんでした') : fav ? <>{t('お気に入りの話題はまだありません。')}<br />{t('話題の☆をタップすると、ここに入ります。')}</> : t('まだ話題がありません')}
+        reorder={sort === 'manual' && !q.trim() && !noTags && !noPeople}
+        empty={q || noTags || noPeople ? t('見つかりませんでした') : fav ? <>{t('お気に入りの話題はまだありません。')}<br />{t('話題の☆をタップすると、ここに入ります。')}</> : t('まだ話題がありません')}
       />
     </div>
   );
