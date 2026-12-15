@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { demoSuggest } from './ai';
+import { afterEach, vi, describe, it, expect } from 'vitest';
+import { generateApi, demoSuggest } from './ai';
 
 describe('お試し表示の提案', () => {
   it('既存の名前・話者・カタカナ語を拾う', async () => {
@@ -24,5 +24,29 @@ describe('お試し表示のフォルダ振り分け', () => {
       ['仕事', '家族 / 子ども'],
     );
     expect(r.assignments).toEqual([{ index: 0, folder: '仕事' }, { index: 1, folder: '趣味' }]);
+  });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('sends text, images and the requested JSON schema to OpenAI', async () => {
+  const fetchApi = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+    choices: [{ message: { content: '{"result":"ok"}' }, finish_reason: 'stop' }],
+  })));
+  vi.stubGlobal('fetch', fetchApi);
+  const schema = { type: 'object', properties: { result: { type: 'string' } }, required: ['result'], additionalProperties: false };
+  const result = await generateApi({ provider: 'openai', key: 'test-key' }, {
+    model: 'claude-haiku-5-5', max_tokens: 60, system: 'Read the image.',
+    output_config: { format: { type: 'json_schema', schema } },
+    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AA==' } }] }],
+  });
+  expect(result.text).toBe('{"result":"ok"}');
+  expect(fetchApi.mock.calls[0][0]).toBe('https://api.openai.com/v1/chat/completions');
+  expect(fetchApi.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer test-key' });
+  expect(JSON.parse(String(fetchApi.mock.calls[0][1]?.body))).toMatchObject({
+    model: 'gpt-4.1-mini', store: false, max_completion_tokens: 60,
+    messages: [{ role: 'system', content: 'Read the image.' },
+      { role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AA==' } }] }],
+    response_format: { type: 'json_schema', json_schema: { strict: true, schema } },
   });
 });

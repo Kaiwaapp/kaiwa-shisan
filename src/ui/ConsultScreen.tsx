@@ -1,6 +1,6 @@
 import { appleWebKit } from '../core/appleWebkit';
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { aiErrorMessage, draftConsultReply, transcribeImage } from '../core/ai';
+import { aiCredentials, aiErrorMessage, draftConsultReply, transcribeImage } from '../core/ai';
 import { deviceReplyError, makeConsultReplies, promptOnDeviceWithFallback, type REPLY_MODES, type REPLY_PURPOSES } from '../core/deviceReplies';
 import { loadReplyStyle } from '../core/replyStyle';
 import type { ImportDraft } from '../core/importers';
@@ -90,7 +90,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
   useEffect(() => () => request.current?.abort(), []);
   const { conversation, reply, topicId, suggestions = [], selected } = consultation;
   const topic = data.entries.find((entry) => entry.id === topicId);
-  const ready = ai.enabled && !!ai.apiKey.trim();
+  const ready = ai.enabled && !!aiCredentials(ai).key;
   const basicOcrPolish = provider === 'device' && appleWebKit(navigator.userAgent);
   const canGenerate = provider === 'device' ? deviceReady === true : ready;
 
@@ -107,7 +107,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
       const drafts = await makeConsultReplies({ conversation: conversation.trim(), guidance: guidance.trim(), topic: reference,
         knownTags: data.topics.map(({ name }) => name), includeSituation: situation === 'on', allowNewTags: newTags === 'on',
         mode, limit, purpose, style: loadReplyStyle() },
-      (prompt, schema) => device ? promptOnDeviceWithFallback(prompt, controller.signal, schema, setDownload) : draftConsultReply(ai.apiKey, prompt, schema, controller.signal));
+      (prompt, schema) => device ? promptOnDeviceWithFallback(prompt, controller.signal, schema, setDownload) : draftConsultReply(aiCredentials(ai), prompt, schema, controller.signal));
       if (controller.signal.aborted) return;
       setConsultation((draft) => ({ ...draft, suggestions: drafts, selected: drafts[0], reply: drafts[0].text }));
     } catch (error) {
@@ -172,7 +172,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
     setImageBusy('read');
     try {
       if (!file.type.startsWith('image/')) throw new Error(t('画像を読み込めませんでした'));
-      const text = (provider === 'api' ? (await transcribeImage(ai.apiKey, file)).text
+      const text = (provider === 'api' ? (await transcribeImage(aiCredentials(ai), file)).text
         : await (await import('../core/localOcr')).readImageOnDevice(file)).trim();
       if (!text) throw new Error(t('文字が見つかりませんでした'));
       setImageResult({ file, original: text, text });
@@ -229,7 +229,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
         </> : deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <p className="muted small">{t('読み込み中…')}</p>)}
         {provider === 'api' && (ready ? (
           <>
-            <p className="muted small">{t('入力した会話と選んだ話題をClaudeに送ります。APIの利用料がかかります。')}</p>
+            <p className="muted small">{t('入力した会話と選んだ話題を選択した提供元に送ります。APIの利用料がかかります。')}</p>
             <div className="consult-actions">
               <button className="btn small primary" type="button" onClick={() => generate(false)}
                 disabled={busy || !conversation.trim()}>{t('返信案を作る')}</button>
@@ -237,7 +237,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
           </>
         ) : (
           <>
-            <p className="muted small">{t('返信案を作るには、設定でAIをオンにしてClaudeのAPIキーを入れてください。')}</p>
+            <p className="muted small">{t('返信案を作るには、設定でAIをオンにして外部APIのキーを入れてください。')}</p>
             <div className="consult-actions">
               <button className="link small-link" type="button" onClick={() => confirmLeave(() => go('/settings/features/ai'))}>{t('AIの設定を開く')}</button>
             </div>
@@ -295,7 +295,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
           event.currentTarget.value = '';
           if (file) void readTopicImage(file);
         }} />
-        {provider === 'api' && !ready && <p className="muted small">{t('設定でClaudeのAPIキーを入れてください。')}</p>}
+        {provider === 'api' && !ready && <p className="muted small">{t('設定で外部APIのキーを入れてください。')}</p>}
         {imageBusy && <p className="muted small" role="status">{t(imageBusy === 'read' ? '読み取り中…' : basicOcrPolish ? '処理中…' : 'AIで整えています…')}</p>}
         {imageError && <p className="ai-msg error" role="alert">{imageError}</p>}
         {imageResult && <>
@@ -305,7 +305,7 @@ export default function ConsultScreen({ consultation, setConsultation, onOpenRep
           </label>
           {basicOcrPolish && <p className="muted small">{t('端末内で空白・改行や一部の句読点を整えます。誤変換の補正には外部APIを選べます。')}</p>}
           {provider === 'device' && !basicOcrPolish && (deviceReady === false ? <DeviceAiUnavailable recheck={recheck} /> : <DeviceAiVerificationNote />)}
-          {provider === 'api' && <p className="muted small">{t('AIで整えると、読み取った文字をClaudeに送ります。')}</p>}
+          {provider === 'api' && <p className="muted small">{t('AIで整えると、読み取った文字を選択した提供元に送ります。')}</p>}
           <div className="consult-actions">
             <button className="btn small" type="button" disabled={!!imageBusy || !imageResult.text.trim() || (!basicOcrPolish && !canGenerate)}
               onClick={() => void polishTopicImage()}>{t(basicOcrPolish ? '文章を整える' : 'AIで整える')}</button>

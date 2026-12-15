@@ -8,7 +8,7 @@ import {
   type AiConversation, type ImportDraft, type LineChat, type TextSplit,
 } from '../core/importers';
 import { isZip, readZipText } from '../core/unzip';
-import { demoSuggest, isDemo, suggestReady, suggestTags, aiErrorMessage } from '../core/ai';
+import { aiCredentials, demoSuggest, isDemo, suggestReady, suggestTags, aiErrorMessage } from '../core/ai';
 import { foldersOf, type ImportResult } from '../core/store';
 import { normalize } from '../core/search';
 import { today, type AppData } from '../core/types';
@@ -538,7 +538,7 @@ function PreviewStep({ source, raw, convs, fileName, allowNewTags, preparedTopic
       const knownNames = { people: data.people.map((p) => p.name), topics: data.topics.map((x) => x.name) };
       const targets = chosen.slice(0, AI_MAX);
       for (const d of targets) {
-        const s = isDemo(ai) ? await demoSuggest(d.text, knownNames) : await suggestTags(ai.apiKey, d.text, knownNames);
+        const s = isDemo(ai) ? await demoSuggest(d.text, knownNames) : await suggestTags(aiCredentials(ai), d.text, knownNames);
         edit(d.key, { topics: s.topics });
       }
       setMsg(chosen.length > AI_MAX

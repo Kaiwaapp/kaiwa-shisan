@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { aiErrorMessage, practiceConversation, PRACTICE_STYLES, type PracticeLine } from '../core/ai';
+import { aiCredentials, aiErrorMessage, practiceConversation, PRACTICE_STYLES, type PracticeLine } from '../core/ai';
 import { deviceReplyError } from '../core/deviceReplies';
 import { searchEntries } from '../core/search';
 import { entryLabel } from '../core/types';
@@ -52,7 +52,7 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
   const topic = entries.find(({ id }) => id === topicId);
   const choices = useMemo(() => searchEntries(data, query).filter((entry) => entry.id !== topicId && entryLabel(entry)), [data, query, topicId]);
   const rounds = Math.floor(lines.length / 2);
-  const ready = !!modelInUse || (provider === 'device' ? deviceReady === true : ai.enabled && !!ai.apiKey.trim());
+  const ready = !!modelInUse || (provider === 'device' ? deviceReady === true : ai.enabled && !!aiCredentials(ai).key);
 
   const send = async () => {
     const text = answer.trim();
@@ -64,7 +64,7 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
     setBusy(true);
     setDownload(undefined);
     setError('');
-    const model = modelInUse ?? (provider === 'device' ? { kind: 'device' as const } : { kind: 'api' as const, apiKey: ai.apiKey });
+    const model = modelInUse ?? (provider === 'device' ? { kind: 'device' as const } : { kind: 'api' as const, credentials: aiCredentials(ai) });
     try {
       const reply = await practiceConversation(model, scene.trim() || t('初対面で雑談する'), {
         title: topic.title?.slice(0, 150) ?? '', text: topic.text.slice(0, 2500),
@@ -132,11 +132,11 @@ export function PracticePanel({ initialTopicId, aiProvider }: { initialTopicId?:
           <AiProviderPicker safariWarning={t('Safariでは端末内AIによる会話練習が不安定です')} provider={provider} choose={choose} disabled={busy} />
           {ready ? <>
             {provider === 'device' ? <DeviceAiInfo engine={engine} />
-              : <p className="muted small">{t('選んだ話題と練習中の発言をClaudeに送ります。APIの利用料がかかります。')}</p>}
+              : <p className="muted small">{t('選んだ話題と練習中の発言を選択した提供元に送ります。APIの利用料がかかります。')}</p>}
             <button className="btn primary" type="button" disabled={busy || !topic} onClick={send}>{t('練習を始める')}</button>
           </> : provider === 'device' ? (deviceReady === false
             ? <DeviceAiUnavailable recheck={recheck} /> : <p className="muted small">{t('読み込み中…')}</p>) : <>
-            <p className="muted small">{t('会話練習には、設定でAIをオンにしてClaudeのAPIキーを入れてください。')}</p>
+            <p className="muted small">{t('会話練習には、設定でAIをオンにして外部APIのキーを入れてください。')}</p>
             <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>
           </>}
         </> : <>
