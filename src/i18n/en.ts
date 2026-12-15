@@ -420,6 +420,8 @@ const en: Record<string, string> = {
   '会話のスレッド': 'Conversation thread',
   '相手の返信': 'Their reply',
   '「{name}」の話題を検索': 'Search topics in {name}',
+  'スレッドのタイトル': 'Thread title',
+  'タイトルを保存できませんでした。': 'Could not save the title.',
   '会話ビュー': 'Conversation',
   '以前の話題を表示': 'Show older topics',
   '前の話題：{name}': 'Previous topic: {name}',

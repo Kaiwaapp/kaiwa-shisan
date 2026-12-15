@@ -5,7 +5,7 @@ import { entryLabel, type Entry, type ID, type Person } from '../core/types';
 import { t } from '../i18n';
 import { Header, LoadMore, useIncremental } from './components';
 import { Sheet } from './interact';
-import { back, formatDate, go, useData } from './hooks';
+import { back, formatDate, go, useData, useStore } from './hooks';
 
 type ThreadMessage = Pick<Entry, 'id' | 'title' | 'text' | 'speaker' | 'talkedOn' | 'previousEntryId' | 'previousReply'>;
 type ThreadDraft = Pick<ThreadMessage, 'title' | 'text' | 'speaker' | 'talkedOn'>;
@@ -139,7 +139,7 @@ export function ThreadListScreen() {
     }
     return [...groups.values()].map(({ root, recent, members }) => ({
       root, recent, count: members.length, relatedCount: relatedThreadEntries(members, byId).length,
-    })).filter(({ count, relatedCount }) => count > 1 || relatedCount > 0)
+    })).filter(({ root, count, relatedCount }) => root.threadTitle || count > 1 || relatedCount > 0)
       .sort((a, b) => b.recent.talkedOn.localeCompare(a.recent.talkedOn) || b.recent.createdAt - a.recent.createdAt);
   }, [entries]);
   return <div className="screen">
@@ -158,7 +158,7 @@ export function ThreadListScreen() {
       {threads.map(({ root, recent, count, relatedCount }) => <li key={root.id}>
         <button className="row-item" type="button" onClick={() => go('/thread/' + encodeURIComponent(root.id))}>
           <span className="thread-row-label">
-            <span className="name">{entryLabel(root) || t('（本文なし）')}</span>
+            <span className="name">{root.threadTitle || entryLabel(root) || t('（本文なし）')}</span>
             {relatedCount > 0 && <span className="sub">{t('似た話題')} · {t('{n}件', { n: relatedCount })}</span>}
           </span>
           <span className="sub">{count > 1 && <>{t('{n}件', { n: count })} · </>}{formatDate(recent.talkedOn)}</span>
@@ -171,12 +171,30 @@ export function ThreadListScreen() {
 
 export function ThreadScreen({ id }: { id: ID }) {
   const { entries, people } = useData();
+  const store = useStore();
   const thread = useMemo(() => conversationThread(entries, id), [entries, id]);
   const related = useMemo(() => relatedThreadEntries(thread, new Map(entries.map((entry) => [entry.id, entry]))), [thread, entries]);
   const [attaching, setAttaching] = useState(false);
   const excluded = useMemo(() => new Set(thread.map((entry) => entry.id)), [thread]);
   const viewport = useRef<HTMLDivElement>(null);
-  const isRoot = thread[0]?.id === id;
+  const root = thread[0];
+  const isRoot = root?.id === id;
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [titleError, setTitleError] = useState(false);
+  const saveTitle = async () => {
+    if (!root || titleDraft === null || savingTitle) return;
+    setSavingTitle(true);
+    setTitleError(false);
+    try {
+      if (await store.setThreadTitle(root.id, titleDraft)) setTitleDraft(null);
+      else setTitleError(true);
+    } catch {
+      setTitleError(true);
+    } finally {
+      setSavingTitle(false);
+    }
+  };
   useEffect(() => {
     const panel = viewport.current;
     const current = panel?.querySelector<HTMLElement>('[aria-current="true"]');
@@ -186,7 +204,23 @@ export function ThreadScreen({ id }: { id: ID }) {
 
   return (
     <div className="screen thread-screen">
-      <Header title={t('会話のスレッド')} left={<button className="link" onClick={() => back('/edit/' + encodeURIComponent(id))}>{t('‹ 戻る')}</button>} />
+      <Header title={root?.threadTitle || t('会話のスレッド')}
+        left={<button className="link" onClick={() => back('/edit/' + encodeURIComponent(id))}>{t('‹ 戻る')}</button>}
+        right={root && <button className="link" type="button" onClick={() => {
+          setTitleError(false);
+          setTitleDraft(root.threadTitle ?? '');
+        }}>{t('タイトル')}</button>} />
+      {titleDraft !== null && <Sheet title={t('スレッドのタイトル')} onClose={() => { if (!savingTitle) setTitleDraft(null); }}>
+        <form className="form thread-start" onSubmit={(event) => { event.preventDefault(); void saveTitle(); }}>
+          <label className="field">
+            {t('スレッドのタイトル')}
+            <input value={titleDraft} onChange={(event) => setTitleDraft(event.target.value)}
+              disabled={savingTitle} placeholder={t('タイトル（なくてもOK）')} maxLength={100} />
+          </label>
+          {titleError && <p role="alert">{t('タイトルを保存できませんでした。')}</p>}
+          <button className="btn primary block" type="submit" disabled={savingTitle}>{t('保存')}</button>
+        </form>
+      </Sheet>}
       {thread.length > 0 ? <>
         <div className="thread-viewport" ref={viewport} tabIndex={0} aria-label={t('会話のスレッド')}>
           {related.length > 0 && <section className="thread-related" aria-labelledby="thread-related-title">
