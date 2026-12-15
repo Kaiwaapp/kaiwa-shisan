@@ -128,6 +128,8 @@ export interface Entry {
   previousEntryId?: ID;
   relatedEntryIds?: ID[];
   previousReply?: string;
+  /** 起点の話題に保存するスレッド名 */
+  threadTitle?: string;
   /** タイトル(任意)。未設定なら一覧では本文の1行目を見出しに使う */
   title?: string;
   text: string;

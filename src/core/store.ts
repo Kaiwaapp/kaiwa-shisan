@@ -195,6 +195,7 @@ export class Store {
       ...(speaker ? { speaker } : {}),
       ...(previousEntryId ? { previousEntryId } : {}),
       ...(previousReply ? { previousReply } : {}),
+      ...(prev?.threadTitle ? { threadTitle: prev.threadTitle } : {}),
       ...(input.title?.trim() ? { title: input.title.trim() } : {}),
       text: input.text.trim(),
       ...((input.memo ?? prev?.memo ?? '').trim() ? { memo: (input.memo ?? prev?.memo ?? '').trim() } : {}),
@@ -411,6 +412,15 @@ export class Store {
     await this.repo.putPerson(p);
     this.set({ ...this.data, people: [...this.data.people, p] });
     return p;
+  }
+
+  async setThreadTitle(id: ID, title: string): Promise<boolean> {
+    const entry = this.data.entries.find((item) => item.id === id);
+    if (!entry) return false;
+    const next = { ...entry, threadTitle: title.trim() || undefined, updatedAt: Date.now() };
+    await this.repo.putEntry(next);
+    this.set({ ...this.data, entries: this.data.entries.map((item) => item.id === id ? next : item) });
+    return true;
   }
 
   async updatePerson(id: ID, patch: Partial<Pick<Person, 'name' | 'memo' | 'reading' | 'folderId' | 'groupIds' | 'profile' | 'relation'>>) {

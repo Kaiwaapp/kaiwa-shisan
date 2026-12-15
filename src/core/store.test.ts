@@ -16,6 +16,18 @@ const fresh = async () => {
 };
 
 describe('Store', () => {
+  it('スレッド名は話題を編集しても残り、空欄で解除できる', async () => {
+    const store = await fresh();
+    const input = { title: '話題名', text: '本文', personIds: [], topicIds: [], talkedOn: '2026-12-14' };
+    const root = await store.saveEntry(input);
+    expect(await store.setThreadTitle(root.id, '  スレッド名  ')).toBe(true);
+    const edited = await store.saveEntry({ ...input, text: '編集後' }, root.id);
+    expect(edited.title).toBe('話題名');
+    expect(edited.threadTitle).toBe('スレッド名');
+    expect(await store.setThreadTitle(root.id, ' ')).toBe(true);
+    expect(store.snapshot.entries.find((entry) => entry.id === root.id)?.threadTitle).toBeUndefined();
+  });
+
   it('一括削除で個別に外した記録を保持し、削除された参照だけを取り除く', async () => {
     const store = await fresh();
     const keep = await store.addPerson('残す人');
