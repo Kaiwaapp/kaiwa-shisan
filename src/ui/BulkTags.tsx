@@ -1,6 +1,6 @@
 import { appleWebKit } from '../core/appleWebkit';
 import { useEffect, useRef, useState } from 'react';
-import { aiErrorMessage, suggestTags } from '../core/ai';
+import { aiCredentials, aiErrorMessage, suggestTags } from '../core/ai';
 import { deviceReplyError } from '../core/deviceReplies';
 import { suggestDeviceTags } from '../core/deviceTags';
 import { normalize, searchEntries } from '../core/search';
@@ -30,7 +30,7 @@ export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiPr
 
   const matched = searchEntries(data, query);
   const basicTags = provider === 'device' && appleWebKit(navigator.userAgent);
-  const ready = provider === 'device' ? basicTags || deviceReady : ai.enabled && !!ai.apiKey.trim();
+  const ready = provider === 'device' ? basicTags || deviceReady : ai.enabled && !!aiCredentials(ai).key;
   const toggle = (list: ID[], id: ID) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
   const topicNames = new Map(topics.map((tag) => [tag.id, tag.name]));
   const save = async (changes: ReadonlyMap<ID, readonly ID[]>) => {
@@ -70,7 +70,7 @@ export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiPr
             if (provider === 'device') {
               tags = await suggestDeviceTags(body, available, controller.signal, setDownload);
             } else {
-              const suggestions = await suggestTags(ai.apiKey, body, { people: [], topics: available.map(({ name }) => name) }, controller.signal);
+              const suggestions = await suggestTags(aiCredentials(ai), body, { people: [], topics: available.map(({ name }) => name) }, controller.signal);
               const names = new Set(suggestions.topics.map(normalize));
               tags = available.filter(({ name }) => names.has(normalize(name))).map(({ id }) => id);
             }
@@ -134,7 +134,7 @@ export function BulkTags({ aiProvider }: { aiProvider: ReturnType<typeof useAiPr
     {topics.length === 0 && <p className="muted small">{t('タグ候補を出すには、先にタグを登録してください。')}</p>}
     {basicTags && <p className="muted small">{t('話題の本文などに名前が含まれるタグを候補に出します。')}</p>}
     {provider === 'device' && !basicTags && deviceReady === false && <DeviceAiUnavailable recheck={recheck} />}
-    {provider === 'api' && (ready ? <p className="muted small">{t('選んだ話題の本文とメモをClaudeに送ります。')}</p> :
+    {provider === 'api' && (ready ? <p className="muted small">{t('選んだ話題の本文とメモを選択した提供元に送ります。')}</p> :
       <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>)}
 
     <button className="btn small primary" type="button" disabled={busy || !ready || !selected.length || !topics.length}

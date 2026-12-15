@@ -56,7 +56,7 @@ export function AiProviderPicker({ provider, choose, disabled, verifiedInWebKit,
 }) {
   return <><ChoiceField label={t('AIの処理方法')} value={provider} onChange={choose} disabled={disabled} options={[
     { value: 'device', label: t('端末内AI') },
-    { value: 'api', label: t('外部API（Claude）') },
+    { value: 'api', label: t('外部API') },
   ]} />
     {provider === 'device' && <DeviceAiVerificationNote verifiedInWebKit={verifiedInWebKit} safariWarning={safariWarning} />}
   </>;

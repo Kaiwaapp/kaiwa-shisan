@@ -1,6 +1,6 @@
 // AI機能の画面部品(試作)。設定でONにしたときだけ表示される。
 import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
-import {
+import { aiCredentials,
   aiErrorMessage,
   isDemo,
   loadAiSettings,
@@ -12,11 +12,13 @@ import {
   testApiKey,
   transcribeImage,
   type AiSettings,
+  type ApiProvider,
   type Suggestion,
 } from '../core/ai';
 import { normalize } from '../core/search';
 import { AiProviderPicker, useAiProvider } from './AiProvider';
 import { suggestDeviceTags } from '../core/deviceTags';
+import { ChoiceField } from './ChoiceField';
 import { Icon } from './icons';
 import { go } from './hooks';
 import { useFeatures } from './features';
@@ -50,7 +52,7 @@ export function useEntryAi(opts: {
 }) {
   const [s] = useAiSettings();
   const { provider, choose, deviceReady } = useAiProvider();
-  const apiReady = s.enabled && !!s.apiKey.trim();
+  const apiReady = s.enabled && !!aiCredentials(s).key;
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<'' | 'ocr' | 'suggest'>('');
   const [err, setErr] = useState('');
@@ -63,7 +65,7 @@ export function useEntryAi(opts: {
     try {
       const r = provider === 'device'
         ? { text: await (await import('../core/localOcr')).readImageOnDevice(img), yen: 0 }
-        : await transcribeImage(s.apiKey, img);
+        : await transcribeImage(aiCredentials(s), img);
       if (!r.text) throw new Error(t('文字が見つかりませんでした'));
       opts.setText((prev) => (prev.trim() ? prev.replace(/\s*$/, '') + '\n\n' : '') + r.text);
       const attach = s.ocrAttach && opts.attachImage;
@@ -95,7 +97,7 @@ export function useEntryAi(opts: {
       const known = { people: opts.knownPeople, topics: opts.knownTopics };
       const r = provider === 'device'
         ? { topics: await suggestDeviceTags(opts.text, known.topics.map((name) => ({ id: name, name })), AbortSignal.timeout(120000)), people: [], yen: 0 }
-        : await suggestTags(s.apiKey, opts.text, known);
+        : await suggestTags(aiCredentials(s), opts.text, known);
       setSug({ topics: r.topics, people: r.people });
       setInfo(provider === 'device' ? t('候補をタップして追加できます') : t('提案しました({v})。タップで追加できます', { v: yenText(r.yen) }));
     } catch (e) {
@@ -116,7 +118,7 @@ export function useEntryAi(opts: {
   const toolbar = (showOcr || showSuggest) && (
     <div className="form">
       <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={!!busy} />
-      {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章をClaudeに送ります。')}</p>}
+      {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章を選択した提供元に送ります。')}</p>}
       {provider === 'api' && !apiReady && <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
       <div className="ai-bar">
       {showOcr && (
@@ -194,20 +196,29 @@ export function useEntryAi(opts: {
 export function AiSettingsPanel() {
   const [s, update] = useAiSettings();
   const feat = useFeatures();
-  const [key, setKey] = useState(s.apiKey);
+  const credentials = aiCredentials(s);
+  const [key, setKey] = useState(credentials.key);
+  const setProvider = (provider: ApiProvider) => {
+    update({ apiProvider: provider });
+    setKey(aiCredentials({ ...s, apiProvider: provider }).key);
+    setShow(false);
+    setMsg('');
+  };
+  const keyPatch = () => credentials.provider === 'openai'
+    ? { openAiApiKey: key.trim() } : { apiKey: key.trim() };
   const [show, setShow] = useState(false);
   const [msg, setMsg] = useState('');
   const [testing, setTesting] = useState(false);
 
   const saveKey = () => {
-    update({ apiKey: key.trim() });
+    update(keyPatch());
     setMsg(key.trim() ? t('APIキーを保存しました') : t('APIキーを消しました'));
   };
   const test = async () => {
     setTesting(true); setMsg('');
     try {
-      update({ apiKey: key.trim() });
-      await testApiKey(key);
+      update(keyPatch());
+      await testApiKey({ ...credentials, key: key.trim() });
       setMsg(t('つながりました。使える状態です'));
     } catch (e) {
       setMsg(aiErrorMessage(e));
@@ -220,7 +231,7 @@ export function AiSettingsPanel() {
     <section className="panel">
       <h2>{t('AI機能（試作）')}</h2>
       <p className="muted small">
-        {t('スクショの文字起こし、タグ・相手の提案、フォルダの整理、プロフィールの自動入力をAI（Claude Haiku）が手伝います。APIキーがなければ「お試し表示」で画面と動きだけ確認できます。')}
+        {t('外部APIは、返信作成、画像の読み取り、タグの提案などに使えます。')}
       </p>
       <label className="toggle toggle-main">
         <input type="checkbox" checked={s.enabled} onChange={(e) => update({ enabled: e.target.checked })} />
@@ -271,19 +282,23 @@ export function AiSettingsPanel() {
           {t('APIキーが未設定なので「お試し表示」です。ボタンや提案の画面は使えますが、AIは呼ばずにサンプルの結果を出します（料金はかかりません）。')}
         </p>
       )}
+      <ChoiceField label={t('外部APIの提供元')} value={credentials.provider} onChange={setProvider} disabled={testing}
+        options={[{ value: 'claude', label: 'Claude' }, { value: 'openai', label: 'OpenAI' }]} />
       <div className="row-input">
         <input
+          aria-label={t('APIキー')}
+          disabled={testing}
           type={show ? 'text' : 'password'}
           value={key}
           onChange={(e) => setKey(e.target.value)}
-          placeholder={t('APIキー（sk-ant-…）')}
+          placeholder={credentials.provider === 'openai' ? 'sk-…' : 'sk-ant-…'}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
         />
         <button className="btn small" onClick={() => setShow(!show)}>{show ? t('隠す') : t('表示')}</button>
       </div>
-      <button className="btn primary block" disabled={key.trim() === s.apiKey} onClick={saveKey}>{t('キーを保存')}</button>
+      <button className="btn primary block" disabled={testing || key.trim() === credentials.key} onClick={saveKey}>{t('キーを保存')}</button>
       <button className="btn block" disabled={!key.trim() || testing} onClick={test}>
         {testing ? t('確認中…') : t('つながるか確認')}
       </button>
@@ -293,8 +308,9 @@ export function AiSettingsPanel() {
         {s.spentYen > 0 && <button className="link small" onClick={() => update({ spentYen: 0 })}>{t('リセット')}</button>}
       </p>
       <p className="muted small">
-        {t('APIキーはClaude Consoleで作れます。APIを使うと画像や本文がAnthropicに送られます。キーはバックアップのファイルには含まれません。')}{' '}
-        <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Claude Console</a>
+        {t('処理する文章や画像は、選択した提供元に送られます。APIキーはこのブラウザに保存され、バックアップには含まれません。')}{' '}
+        <a href={credentials.provider === 'openai' ? 'https://platform.openai.com/api-keys' : 'https://console.anthropic.com/settings/keys'}
+          target="_blank" rel="noreferrer">{t('APIキーを作成')}</a>
       </p>
     </section>
   );

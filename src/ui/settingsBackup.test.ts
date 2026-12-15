@@ -21,19 +21,19 @@ describe('settings backups', () => {
     source.setItem('kaiwa-shisan:features', '{"images":false}');
     source.setItem('kaiwa-shisan:pref:import:reply:history-method', 'file');
     source.setItem('kaiwa-shisan:pref:import:reply:folder-id', 'local-folder');
-    source.setItem('kaiwa.ai.v1', '{"enabled":true,"apiKey":"example-secret","spentYen":50}');
+    source.setItem('kaiwa.ai.v1', '{"enabled":true,"apiKey":"example-secret","openAiApiKey":"openai-secret","spentYen":50}');
     const file = makeSettingsBackup(source);
-    expect(file).not.toMatch(/example-secret|spentYen|local-folder/);
+    expect(file).not.toMatch(/example-secret|openai-secret|spentYen|local-folder/);
 
     const target = storage();
-    target.setItem('kaiwa.ai.v1', '{"apiKey":"local-key","spentYen":10}');
+    target.setItem('kaiwa.ai.v1', '{"apiKey":"local-key","openAiApiKey":"local-openai","apiProvider":"openai","spentYen":10}');
     target.setItem('kaiwa-shisan:exportManifest', 'keep');
     applySettings(target, readSettingsBackup(file), [], []);
     expect(target.getItem('kaiwa-shisan:lang')).toBe('ja');
     expect(target.getItem('kaiwa-shisan:theme')).toBe('dark');
     expect(target.getItem('kaiwa-shisan:features')).toBe('{"images":false}');
     expect(target.getItem('kaiwa-shisan:pref:import:reply:history-method')).toBe('file');
-    expect(target.getItem('kaiwa.ai.v1')).toBe('{"enabled":true,"apiKey":"local-key","spentYen":10}');
+    expect(target.getItem('kaiwa.ai.v1')).toBe('{"enabled":true,"apiKey":"local-key","openAiApiKey":"local-openai","apiProvider":"openai","spentYen":10}');
     expect(target.getItem('kaiwa-shisan:exportManifest')).toBe('keep');
   });
 

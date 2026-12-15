@@ -1,7 +1,7 @@
 // プロフィールのAI自動入力(試作)。プロフィールの編集を開いたときだけ読み込む。
 import { useRef, useState, type ClipboardEvent } from 'react';
 import { autoFocusRef } from './focus';
-import { aiErrorMessage } from '../core/ai';
+import { aiCredentials, aiErrorMessage } from '../core/ai';
 import { demoParse, fillProfile, type FieldSpec, type ProfileSource } from '../core/aiProfile';
 import type { Person, PersonProfile } from '../core/types';
 import { useAiSettings, yenText } from './AiTools';
@@ -22,7 +22,7 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
 }) {
   const [s] = useAiSettings();
   const { provider, choose } = useAiProvider();
-  const apiReady = s.enabled && !!s.apiKey.trim();
+  const apiReady = s.enabled && !!aiCredentials(s).key;
   const disabled = provider === 'api' && !apiReady;
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'' | 'paste'>('');
@@ -38,7 +38,7 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
     try {
       let r;
       if (provider === 'api') {
-        r = await fillProfile(s.apiKey, src, fields);
+        r = await fillProfile(aiCredentials(s), src, fields);
       } else {
         const text = src.kind === 'image' ? await (await import('../core/localOcr')).readImageOnDevice(src.image)
           : src.kind === 'text' ? src.text : [person.memo, ...src.texts].join('\n');
@@ -97,7 +97,7 @@ export default function ProfileAi({ person, texts, fields, current, onApply }: {
     <div className="ai-tools profile-ai">
       <div className="ai-sug-head"><span className="muted small">{t('✨ AIで自動入力')}</span></div>
       <AiProviderPicker verifiedInWebKit provider={provider} choose={choose} disabled={busy} />
-      {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章をClaudeに送ります。')}</p>}
+      {provider === 'api' && <p className="muted small">{t('外部APIを選ぶと、処理する画像や文章を選択した提供元に送ります。')}</p>}
       {disabled && <button className="link small-link" type="button" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
       <div className="ai-bar">
         <button className="btn small" disabled={busy || disabled} onClick={fromRecords}>{t('話題から')}</button>

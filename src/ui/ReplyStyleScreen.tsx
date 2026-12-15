@@ -102,7 +102,7 @@ export function ReplyStyleScreen({ onClose }: { onClose?: () => void } = {}) {
             placeholder={t('例：短めで、絵文字は控えめに')}
             onChange={(e) => setStyle({ ...style, notes: e.target.value })} />
         </label>
-        <p className="muted small">{t('例文やこだわりは端末に保存され、設定のバックアップにも含まれます。オンにして外部APIで返信を作ると、文体の見本もClaudeに送ります。')}</p>
+        <p className="muted small">{t('例文やこだわりは端末に保存され、設定のバックアップにも含まれます。オンにして外部APIで返信を作ると、文体の見本も選択した提供元に送ります。')}</p>
         <button className="btn primary" type="button" disabled={!dirty} onClick={save}>{t('保存')}</button>
       </section>
     </div>

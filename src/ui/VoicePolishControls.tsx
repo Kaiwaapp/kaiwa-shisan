@@ -1,5 +1,5 @@
 import { appleWebKit } from '../core/appleWebkit';
-import { aiErrorMessage } from '../core/ai';
+import { aiCredentials, aiErrorMessage } from '../core/ai';
 import { useAiSettings } from './AiTools';
 import { AiProviderPicker, DeviceAiUnavailable, useAiProvider } from './AiProvider';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -22,10 +22,10 @@ export function VoicePolishSetting({ disabled }: { disabled: boolean }) {
   const provider = useSyncExternalStore(subscribePolishProvider, voicePolishProvider);
   const [ai] = useAiSettings();
   const basic = provider === 'device' && appleWebKit(navigator.userAgent);
-  const unavailable = provider === 'device' ? !basic && deviceReady === false : !ai.enabled || !ai.apiKey.trim();
+  const unavailable = provider === 'device' ? !basic && deviceReady === false : !ai.enabled || !aiCredentials(ai).key;
   return <>
     <AiProviderPicker verifiedInWebKit provider={provider} choose={(value) => { setMode('manual'); setProvider(value); dispatchEvent(new Event(polishProviderEvent)); }} disabled={disabled} />
-    {provider === 'api' && <p className="muted small">{t('外部で整える場合、文字起こしの文章をClaudeに送ります。')}</p>}
+    {provider === 'api' && <p className="muted small">{t('外部で整える場合、文字起こしの文章を選択した提供元に送ります。')}</p>}
     {provider === 'api' && unavailable && <button className="link small-link" onClick={() => go('/settings/features/ai')}>{t('AIの設定を開く')}</button>}
     <label className="toggle">
     <input type="checkbox" checked={mode === 'auto'} disabled={disabled || (unavailable && mode !== 'auto')}
@@ -45,8 +45,8 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
   const api = useSyncExternalStore(subscribePolishProvider, voicePolishProvider) === 'api';
   const [ai] = useAiSettings();
   const basic = !api && appleWebKit(navigator.userAgent);
-  const unavailable = api ? !ai.enabled || !ai.apiKey.trim() : !basic && deviceReady === false;
-  const contextReady = ai.enabled && !!ai.apiKey.trim();
+  const unavailable = api ? !ai.enabled || !aiCredentials(ai).key : !basic && deviceReady === false;
+  const contextReady = ai.enabled && !!aiCredentials(ai).key;
   const [contextual, setContextual] = useState(false);
   const [proposal, setProposal] = useState<{ source: string; text: string }>();
   const [percent, setPercent] = useState<number>();
@@ -69,7 +69,7 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
     setPercent(undefined);
     try {
       const polished = useContext
-        ? await correctTranscriptWithContext(ai.apiKey, text, controller.signal)
+        ? await correctTranscriptWithContext(aiCredentials(ai), text, controller.signal)
         : await polishTranscript(text, controller.signal, setPercent);
       controller.signal.throwIfAborted();
       if (useContext && polished !== text.trim()) {
@@ -102,7 +102,7 @@ export function VoicePolishControls({ original, text, disabled, onChange, onBusy
     <details className="entry-details">
       <summary>{t('文脈から文字起こしを補正')}</summary>
       <div className="form">
-        <p className="muted small">{t('現在の文字起こしをClaudeに送り、文脈から聞き間違いを推定した補正案を作ります。')}</p>
+        <p className="muted small">{t('現在の文字起こしを選択した提供元に送り、文脈から聞き間違いを推定した補正案を作ります。')}</p>
         {contextReady ? <>
           <button className="btn small" type="button" disabled={disabled || busy || !text.trim() || text.trim().length > maxContextTranscriptLength}
             onClick={() => void run(true)}>{t('補正案を作る')}</button>

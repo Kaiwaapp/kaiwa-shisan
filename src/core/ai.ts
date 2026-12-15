@@ -1,5 +1,5 @@
 // AI機能(試作)。スクショの文字起こしと、タグ・相手の自動提案。
-// 試作では、ユーザー自身のAPIキーを端末内に保存し、ブラウザから直接 Claude API を呼ぶ。
+// 試作では、ユーザー自身のAPIキーを端末内に保存し、ブラウザから直接選択したAPIを呼ぶ。
 // 将来の課金版では、この関数の中身をサーバー経由の呼び出しに差し替える想定。
 // SDKは大きいので、AIを実際に呼ぶ時だけ読み込む(起動を軽くするため)
 import type Anthropic from '@anthropic-ai/sdk';
@@ -15,10 +15,15 @@ const PRICE_IN = 0.1;
 const PRICE_OUT = 0.5;
 const YEN_PER_USD = 150;
 
+export type ApiProvider = 'claude' | 'openai';
+export type AiCredentials = { provider: ApiProvider; key: string };
+
 export interface AiSettings {
   /** AI機能全体のON/OFF。ONならキーがなくてもボタン等が出る(キーなしはお試し表示) */
   enabled: boolean;
   apiKey: string;
+  openAiApiKey?: string;
+  apiProvider?: ApiProvider;
   /** スクショ文字起こし */
   ocr: boolean;
   /** 文字起こしした画像を話題に自動で添付する(「機能とカスタマイズ」で画像の添付がオンのとき) */
@@ -65,7 +70,13 @@ export const suggestReady = (s: AiSettings) => s.enabled && s.suggest;
 export const organizeReady = (s: AiSettings) => s.enabled && s.organize;
 export const profileReady = (s: AiSettings) => s.enabled && s.profile;
 /** APIキーがないときは、APIを呼ばずにお試しの結果を返す */
-export const isDemo = (s: AiSettings) => !s.apiKey.trim();
+export function aiCredentials(settings: AiSettings): AiCredentials {
+  return settings.apiProvider === 'openai'
+    ? { provider: 'openai', key: settings.openAiApiKey?.trim() ?? '' }
+    : { provider: 'claude', key: settings.apiKey.trim() };
+}
+
+export const isDemo = (s: AiSettings) => !aiCredentials(s).key;
 
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -93,27 +104,80 @@ export async function demoSuggest(text: string, known: { people: string[]; topic
   return { topics: topics.slice(0, 4), people: people.slice(0, 4), yen: 0 };
 }
 
-export async function client(apiKey: string) {
+async function client(apiKey: string) {
   SDK ??= (await import('@anthropic-ai/sdk')).default;
   // ブラウザから直接呼ぶ(キーはこの端末の中だけ)。公開サービスにする時はサーバー経由にする
   return new SDK({ apiKey: apiKey.trim(), dangerouslyAllowBrowser: true, maxRetries: 1 });
 }
 
 /** 1回の呼び出しの料金(円)を足し込み、その回の金額を返す */
-export function record(usage: { input_tokens: number; output_tokens: number }): number {
-  const yen = ((usage.input_tokens * PRICE_IN + usage.output_tokens * PRICE_OUT) / 1e6) * YEN_PER_USD;
+function record(usage: { input_tokens: number; output_tokens: number }, provider: ApiProvider): number {
+  const [inputPrice, outputPrice] = provider === 'openai' ? [0.4, 1.6] : [PRICE_IN, PRICE_OUT];
+  const yen = ((usage.input_tokens * inputPrice + usage.output_tokens * outputPrice) / 1e6) * YEN_PER_USD;
   const s = loadAiSettings();
   saveAiSettings({ ...s, spentYen: s.spentYen + yen });
   return yen;
 }
 
-export function textOf(msg: Anthropic.Message): string {
+function textOf(msg: Anthropic.Message): string {
   if (msg.stop_reason === 'refusal') throw new Error(t('AIがこの内容の処理を断りました'));
   return msg.content
     .filter((b): b is Anthropic.TextBlock => b.type === 'text')
     .map((b) => b.text)
     .join('')
     .trim();
+}
+
+export type AiMessageContent = Anthropic.MessageParam['content'];
+
+export async function generateApi(credentials: AiCredentials, request: Anthropic.MessageCreateParamsNonStreaming, { signal }: { signal?: AbortSignal } = {}) {
+  if (!credentials.key) throw new Error(t('設定で外部APIのキーを入れてください。'));
+  if (credentials.provider === 'claude') {
+    const message = await (await client(credentials.key)).messages.create(request, { signal });
+    return { text: textOf(message), stoppedAtLimit: message.stop_reason === 'max_tokens', yen: record(message.usage, 'claude') };
+  }
+
+  const format = request.output_config?.format;
+  const messages = request.messages.map(({ role, content }) => ({
+    role,
+    content: typeof content === 'string' ? content : content.map((block) => {
+      if (block.type === 'text') return { type: 'text', text: block.text };
+      if (block.type === 'image' && block.source.type === 'base64') {
+        return { type: 'image_url', image_url: { url: `data:${block.source.media_type};base64,${block.source.data}` } };
+      }
+      throw new Error(t('AIの呼び出しに失敗しました'));
+    }),
+  }));
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + credentials.key, 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      model: 'gpt-4.1-mini',
+      store: false,
+      max_completion_tokens: request.max_tokens,
+      messages: typeof request.system === 'string' ? [{ role: 'system', content: request.system }, ...messages] : messages,
+      ...(format?.type === 'json_schema' ? {
+        response_format: { type: 'json_schema', json_schema: { name: 'result', strict: true, schema: format.schema } },
+      } : {}),
+    }),
+  });
+  if (response.status === 401) throw new Error(t('APIキーが正しくないようです。設定を確認してください'));
+  if (response.status === 403) throw new Error(t('このAPIキーでは使えません(権限がありません)'));
+  if (response.status === 429) {
+    const error = await response.json().catch(() => null);
+    throw new Error(t(error?.error?.code === 'insufficient_quota'
+      ? 'OpenAI APIの利用枠が不足しています。請求設定と利用上限を確認してください。'
+      : '短時間に使いすぎました。少し待ってからもう一度お試しください'));
+  }
+  if (!response.ok) throw new Error(t('AIの呼び出しに失敗しました({v})', { v: response.status }));
+  const result = await response.json();
+  const choice = result.choices?.[0];
+  const yen = result.usage ? record({ input_tokens: result.usage.prompt_tokens, output_tokens: result.usage.completion_tokens }, 'openai') : 0;
+  if (choice?.message?.refusal || choice?.finish_reason === 'content_filter') throw new Error(t('AIがこの内容の処理を断りました'));
+  const text = typeof choice?.message?.content === 'string' ? choice.message.content.trim() : '';
+  if (!text) throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
+  return { text, stoppedAtLimit: choice.finish_reason === 'length', yen };
 }
 
 export function aiErrorMessage(e: unknown): string {
@@ -152,9 +216,9 @@ export async function imageToBase64(file: Blob, maxSide = 1568): Promise<{ data:
 }
 
 /** スクショの文字起こし。会話の画面なら「話者: 発言」の形にする */
-export async function transcribeImage(apiKey: string, image: Blob): Promise<{ text: string; yen: number }> {
+export async function transcribeImage(credentials: AiCredentials, image: Blob): Promise<{ text: string; yen: number }> {
   const img = await imageToBase64(image);
-  const msg = await (await client(apiKey)).messages.create({
+  const msg = await generateApi(credentials, {
     model: AI_MODEL,
     max_tokens: 4000,
     output_config: { effort: 'low' },
@@ -172,8 +236,8 @@ export async function transcribeImage(apiKey: string, image: Blob): Promise<{ te
       },
     ],
   });
-  const text = textOf(msg);
-  return { text, yen: record(msg.usage) };
+  const text = msg.text;
+  return { text, yen: msg.yen };
 }
 
 export interface Suggestion {
@@ -182,30 +246,28 @@ export interface Suggestion {
 }
 
 export async function draftConsultReply(
-  apiKey: string,
+  credentials: AiCredentials,
   prompt: string,
   schema: ReplyConstraint,
   signal: AbortSignal,
 ): Promise<string> {
-  const msg = await (await client(apiKey)).messages.create({
+  const msg = await generateApi(credentials, {
     model: AI_MODEL,
     max_tokens: 2000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     messages: [{ role: 'user', content: prompt }],
   }, { signal });
-  record(msg.usage);
-  const text = textOf(msg);
+  const text = msg.text;
   if (!text) throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
   return text;
 }
 
-export async function completeClaudeText(apiKey: string, prompt: string, signal: AbortSignal, maxTokens: number, requireComplete = false) {
-  const message = await (await client(apiKey)).messages.create({
+export async function completeApiText(credentials: AiCredentials, prompt: string, signal: AbortSignal, maxTokens: number, requireComplete = false) {
+  const message = await generateApi(credentials, {
     model: AI_MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }],
   }, { signal });
-  record(message.usage);
-  if (requireComplete && message.stop_reason === 'max_tokens') throw new Error(t('補正案が途中で切れました。短い文章に分けてお試しください。'));
-  return textOf(message);
+  if (requireComplete && message.stoppedAtLimit) throw new Error(t('補正案が途中で切れました。短い文章に分けてお試しください。'));
+  return message.text;
 }
 
 export interface PracticeLine {
@@ -221,7 +283,7 @@ export const PRACTICE_STYLES = {
 } as const;
 
 export async function practiceConversation(
-  provider: { kind: 'device' } | { kind: 'api'; apiKey: string },
+  provider: { kind: 'device' } | { kind: 'api'; credentials: AiCredentials },
   scene: string,
   topic: { title: string; text: string },
   lines: PracticeLine[],
@@ -245,28 +307,27 @@ export async function practiceConversation(
       return promptOnDevice(prompt, signal, undefined, onProgress);
     }
   }
-  const msg = await (await client(provider.apiKey)).messages.create({
+  const msg = await generateApi(provider.credentials, {
     model: AI_MODEL,
     max_tokens: 500,
     output_config: { effort: 'low' },
     system,
     messages: [{ role: 'user', content: setup }, ...lines],
   }, { signal });
-  record(msg.usage);
-  const text = textOf(msg);
+  const text = msg.text;
   if (!text) throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
   return text;
 }
 
 /** 本文からタグと話した相手を提案する。既存の名前があればそれを優先して使う */
 export async function suggestTags(
-  apiKey: string,
+  credentials: AiCredentials,
   text: string,
   known: { people: string[]; topics: string[] },
   signal?: AbortSignal,
 ): Promise<Suggestion & { yen: number }> {
   const list = (xs: string[]) => (xs.length ? xs.slice(0, 300).join('、') : '(まだありません)');
-  const msg = await (await client(apiKey)).messages.create({
+  const msg = await generateApi(credentials, {
     model: AI_MODEL,
     max_tokens: 2000,
     output_config: {
@@ -298,7 +359,7 @@ export async function suggestTags(
       },
     ],
   }, { signal });
-  const raw = textOf(msg);
+  const raw = msg.text;
   let parsed: Suggestion = { topics: [], people: [] };
   try {
     const j = JSON.parse(raw);
@@ -310,7 +371,7 @@ export async function suggestTags(
     throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
   }
   const clean = (xs: string[]) => [...new Set(xs.map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
-  return { topics: clean(parsed.topics), people: clean(parsed.people), yen: record(msg.usage) };
+  return { topics: clean(parsed.topics), people: clean(parsed.people), yen: msg.yen };
 }
 
 export interface OrganizeItem {
@@ -330,7 +391,7 @@ const KIND_LABEL = { entry: '会話の話題', person: '人', topic: 'タグ' } 
 
 /** 話題・人・タグを、どのフォルダに入れるとよいかを提案する */
 export async function suggestFolders(
-  apiKey: string,
+  credentials: AiCredentials,
   kind: 'entry' | 'person' | 'topic',
   items: OrganizeItem[],
   folders: string[],
@@ -339,7 +400,7 @@ export async function suggestFolders(
     const hint = it.hints.length ? ` [${it.hints.join('、')}]` : '';
     return `${i}: ${it.text.replace(/\s+/g, ' ').slice(0, 200)}${hint}`;
   });
-  const msg = await (await client(apiKey)).messages.create({
+  const msg = await generateApi(credentials, {
     model: AI_MODEL,
     max_tokens: 8000,
     output_config: {
@@ -381,7 +442,7 @@ export async function suggestFolders(
       },
     ],
   });
-  const raw = textOf(msg);
+  const raw = msg.text;
   let list: FolderAssignment[] = [];
   try {
     const j = JSON.parse(raw);
@@ -391,7 +452,7 @@ export async function suggestFolders(
   } catch {
     throw new Error(t('AIの返事を読み取れませんでした。もう一度お試しください'));
   }
-  return { assignments: list.map((a) => ({ index: a.index, folder: a.folder.trim() })), yen: record(msg.usage) };
+  return { assignments: list.map((a) => ({ index: a.index, folder: a.folder.trim() })), yen: msg.yen };
 }
 
 /** お試し表示: APIを使わず、フォルダ名が本文やタグに含まれていればそこへ、なければ最初のタグ名のフォルダへ */
@@ -410,12 +471,11 @@ export async function demoFolders(items: OrganizeItem[], folders: string[]): Pro
 }
 
 /** キーが使えるかを確かめる(ごく短い呼び出し) */
-export async function testApiKey(apiKey: string): Promise<void> {
-  const msg = await (await client(apiKey)).messages.create({
+export async function testApiKey(credentials: AiCredentials): Promise<void> {
+  await generateApi(credentials, {
     model: AI_MODEL,
     max_tokens: 16,
     output_config: { effort: 'low' },
     messages: [{ role: 'user', content: 'OKとだけ返してください' }],
   });
-  record(msg.usage);
 }

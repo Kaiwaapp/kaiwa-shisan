@@ -1,6 +1,6 @@
 // AIでプロフィールを自動入力(試作)。プロフィールの画面でボタンを押したときだけ読み込む。
 // 材料は3通り: その人の話題 / 貼り付けた文章(マッチングアプリのプロフィールなど) / スクショ。
-import { client, imageToBase64, record, textOf, wait } from './ai';
+import { generateApi, imageToBase64, wait, type AiCredentials, type AiMessageContent } from './ai';
 import { currentLang, t } from '../i18n';
 import { cleanProfile, type PersonProfile } from './types';
 
@@ -41,7 +41,7 @@ export function recordsText(texts: string[]): string {
   return out.map((s, i) => `<memo i="${i + 1}">\n${s}\n</memo>`).join('\n');
 }
 
-export async function fillProfile(apiKey: string, src: ProfileSource, specs: FieldSpec[]): Promise<{ profile: PersonProfile; yen: number }> {
+export async function fillProfile(credentials: AiCredentials, src: ProfileSource, specs: FieldSpec[]): Promise<{ profile: PersonProfile; yen: number }> {
   // 項目IDは英数字なのでそのままJSONのキーにする
   const properties: Record<string, unknown> = {};
   for (const f of specs) properties[f.id] = { type: 'string' };
@@ -68,7 +68,7 @@ export async function fillProfile(apiKey: string, src: ProfileSource, specs: Fie
     (currentLang() === 'en' ? '- 値は材料の言語のまま書き、extra の label は英語にする。\n' : '') +
     '\n項目:\n' + fields;
 
-  let content: Parameters<Awaited<ReturnType<typeof client>>['messages']['create']>[0]['messages'][0]['content'];
+  let content: AiMessageContent;
   if (src.kind === 'image') {
     const img = await imageToBase64(src.image);
     content = [
@@ -84,7 +84,7 @@ export async function fillProfile(apiKey: string, src: ProfileSource, specs: Fie
       `話した内容のメモ(新しい順):\n${recordsText(src.texts)}`;
   }
 
-  const msg = await (await client(apiKey)).messages.create({
+  const msg = await generateApi(credentials, {
     model: 'claude-haiku-5-5',
     max_tokens: 2000,
     output_config: {
@@ -97,8 +97,8 @@ export async function fillProfile(apiKey: string, src: ProfileSource, specs: Fie
     system,
     messages: [{ role: 'user', content }],
   });
-  const raw = textOf(msg);
-  const yen = record(msg.usage);
+  const raw = msg.text;
+  const yen = msg.yen;
   let j: Record<string, unknown>;
   try {
     j = JSON.parse(raw);

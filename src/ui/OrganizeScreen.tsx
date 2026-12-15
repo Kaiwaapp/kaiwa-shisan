@@ -1,6 +1,6 @@
 // AIでフォルダ整理(試作)。AIが振り分け先を提案し、ユーザーが選んで確定する。
 import { useMemo, useState } from 'react';
-import { aiErrorMessage, demoFolders, isDemo, organizeReady, suggestFolders, type OrganizeItem } from '../core/ai';
+import { aiCredentials, aiErrorMessage, demoFolders, isDemo, organizeReady, suggestFolders, type OrganizeItem } from '../core/ai';
 import { foldersOf } from '../core/store';
 import { normalize } from '../core/search';
 import { entryLabel, type FolderScope, type ID } from '../core/types';
@@ -74,7 +74,7 @@ export function OrganizeScreen({ scope }: { scope: FolderScope }) {
     try {
       const labels = choices.map((c) => c.label);
       const items = targets.map((r) => r.item);
-      const r = isDemo(s) ? await demoFolders(items, labels) : await suggestFolders(s.apiKey, scope, items, labels);
+      const r = isDemo(s) ? await demoFolders(items, labels) : await suggestFolders(aiCredentials(s), scope, items, labels);
       const p = r.assignments.map((a) => ({ id: targets[a.index].id, label: targets[a.index].label, folder: a.folder, on: true }));
       // 今と同じフォルダへの提案は除く
       const cur = new Map(targets.map((t) => [t.id, t.folderId]));

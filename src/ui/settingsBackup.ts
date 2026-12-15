@@ -158,6 +158,8 @@ function restoreDefinitions(storage: Storage, key: string, incoming: Definition[
 export function applySettings(storage: Storage, settings: Settings, relationIds: readonly string[], fieldIds: readonly string[]) {
   const currentAi = readJson(storage, AI_KEY);
   const apiKey = object(currentAi) && typeof currentAi.apiKey === 'string' ? currentAi.apiKey : '';
+  const openAiApiKey = object(currentAi) && typeof currentAi.openAiApiKey === 'string' ? currentAi.openAiApiKey : undefined;
+  const apiProvider = object(currentAi) && (currentAi.apiProvider === 'openai' || currentAi.apiProvider === 'claude') ? currentAi.apiProvider : undefined;
   const spentYen = object(currentAi) && typeof currentAi.spentYen === 'number' ? currentAi.spentYen : 0;
   const changes = new Map<string, string | undefined>([
     [PREFIX + 'lang', settings.lang],
@@ -167,7 +169,7 @@ export function applySettings(storage: Storage, settings: Settings, relationIds:
     [PREFIX + 'profile-fields', JSON.stringify(restoreDefinitions(storage, PREFIX + 'profile-fields', settings.profileFields, fieldIds))],
     [REPLY_STYLE_KEY, JSON.stringify(settings.replyStyle)],
     [voiceScheduleKey, JSON.stringify(settings.voiceSchedule)],
-    [AI_KEY, JSON.stringify({ ...settings.ai, apiKey, spentYen })],
+    [AI_KEY, JSON.stringify({ ...settings.ai, apiKey, openAiApiKey, apiProvider, spentYen })],
     ...Object.keys(settingsPreferenceOptions).map((key): [string, string | undefined] => [PREFIX + 'pref:' + key, settings.preferences?.[key]]),
   ]);
   const previous = new Map([...changes.keys()].map((key) => [key, storage.getItem(key)]));
